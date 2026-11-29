@@ -19,22 +19,16 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.fieldify.adapter.CategoryAdapter;
 import com.example.fieldify.adapter.TerrainAdapter;
-import com.example.fieldify.data.MockDataRepository;
+import com.example.fieldify.database.FieldifyRepository;
 import com.example.fieldify.model.Terrain;
-import com.example.fieldify.network.RetrofitClient;
-import com.example.fieldify.network.model.SportDto;
-import com.example.fieldify.network.model.TerrainDto;
 import com.example.fieldify.utils.SessionManager;
+import com.example.fieldify.adapter.NotificationAdapter;
+import com.example.fieldify.model.Notification;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.slider.Slider;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
 
 public class HomeFragment extends Fragment {
 
@@ -43,6 +37,8 @@ public class HomeFragment extends Fragment {
     private EditText etSearch;
     private ImageButton btnFilter;
     private TextView tvEmpty;
+    private ImageButton btnNotifications;
+    private TextView tvNotificationBadge;
 
     private TerrainAdapter terrainAdapter;
     private SessionManager sessionManager;
@@ -70,6 +66,43 @@ public class HomeFragment extends Fragment {
     public void onResume() {
         super.onResume();
         refreshTerrainsList();
+        updateNotificationBadge();
+    }
+    
+    private void updateNotificationBadge() {
+        int unread = FieldifyRepository.getInstance(requireContext()).getUnreadNotificationCount(sessionManager.getUserId());
+        if (unread > 0) {
+            tvNotificationBadge.setVisibility(View.VISIBLE);
+            tvNotificationBadge.setText(String.valueOf(unread));
+        } else {
+            tvNotificationBadge.setVisibility(View.GONE);
+        }
+    }
+    
+    private void showNotificationsDialog() {
+        BottomSheetDialog dialog = new BottomSheetDialog(requireContext());
+        
+        RecyclerView rv = new RecyclerView(requireContext());
+        rv.setLayoutManager(new LinearLayoutManager(requireContext()));
+        rv.setPadding(0, 32, 0, 32);
+        
+        List<Notification> notifs = FieldifyRepository.getInstance(requireContext()).getNotifications(sessionManager.getUserId());
+        if (notifs.isEmpty()) {
+            TextView empty = new TextView(requireContext());
+            empty.setText("Aucune notification.");
+            empty.setPadding(64, 64, 64, 64);
+            dialog.setContentView(empty);
+        } else {
+            NotificationAdapter adapter = new NotificationAdapter(requireContext(), notifs);
+            rv.setAdapter(adapter);
+            dialog.setContentView(rv);
+            
+            // Mark as read
+            FieldifyRepository.getInstance(requireContext()).markNotificationsAsRead(sessionManager.getUserId());
+            tvNotificationBadge.setVisibility(View.GONE);
+        }
+        
+        dialog.show();
     }
 
     private void initViews(View view) {
@@ -78,51 +111,25 @@ public class HomeFragment extends Fragment {
         etSearch = view.findViewById(R.id.et_search_query);
         btnFilter = view.findViewById(R.id.btn_open_filter);
         tvEmpty = view.findViewById(R.id.tv_empty_terrains);
+        btnNotifications = view.findViewById(R.id.btn_notifications);
+        tvNotificationBadge = view.findViewById(R.id.tv_notification_badge);
+        
+        btnNotifications.setOnClickListener(v -> showNotificationsDialog());
     }
 
     private void setupCategories() {
-        RetrofitClient.getFieldifyApiService(requireContext()).getSports().enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<List<SportDto>> call, @NonNull Response<List<SportDto>> response) {
-                List<String> categories = new ArrayList<>();
-                categories.add("🌐 Tous");
-                if (response.isSuccessful() && response.body() != null && !response.body().isEmpty()) {
-                    for (SportDto sport : response.body()) {
-                        if (sport.getName() != null && !sport.getName().isEmpty()) {
-                            String icon = sport.getIcon() != null && !sport.getIcon().trim().isEmpty()
-                                    ? sport.getIcon()
-                                    : getEmojiForSport(sport.getName());
-                            categories.add(icon + " " + sport.getName());
-                        }
-                    }
-                } else {
-                    categories.addAll(getDefaultCategoriesWithEmojis());
-                }
-                bindCategories(categories);
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<List<SportDto>> call, @NonNull Throwable t) {
-                bindCategories(getDefaultCategoriesWithEmojis());
-            }
-        });
+        List<String> categories = new ArrayList<>();
+        categories.add("🌐 Tous");
+        
+        List<com.example.fieldify.model.Sport> sports = FieldifyRepository.getInstance(requireContext()).getSports();
+        for (com.example.fieldify.model.Sport sport : sports) {
+            categories.add(sport.getIcon() + " " + sport.getName());
+        }
+        
+        bindCategories(categories);
     }
 
-    private List<String> getDefaultCategoriesWithEmojis() {
-        return Arrays.asList("⚽ Football", "🎾 Padel", "🎾 Tennis", "🏀 Basket-ball", "🏐 Volley-ball", "⛳ Golf", "🏊 Piscine privée");
-    }
 
-    public static String getEmojiForSport(String name) {
-        if (name == null) return "⚽";
-        String lower = name.toLowerCase();
-        if (lower.contains("padel")) return "🎾";
-        if (lower.contains("tennis")) return "🎾";
-        if (lower.contains("basket")) return "🏀";
-        if (lower.contains("volley")) return "🏐";
-        if (lower.contains("golf")) return "⛳";
-        if (lower.contains("piscine") || lower.contains("swimming")) return "🏊";
-        return "⚽";
-    }
 
     private void bindCategories(List<String> categories) {
         if (!isAdded()) return;
@@ -135,10 +142,7 @@ public class HomeFragment extends Fragment {
     }
 
     private void setupTerrains() {
-        List<Terrain> initialTerrains = MockDataRepository.getInstance().getTerrains();
-        for (Terrain t : initialTerrains) {
-            t.setFavorite(sessionManager.isTerrainFavorite(t.getId()));
-        }
+        List<Terrain> initialTerrains = FieldifyRepository.getInstance(requireContext()).getActiveTerrains(sessionManager.getUserId());
 
         terrainAdapter = new TerrainAdapter(requireContext(), initialTerrains, new TerrainAdapter.OnTerrainClickListener() {
             @Override
@@ -150,7 +154,7 @@ public class HomeFragment extends Fragment {
 
             @Override
             public void onFavoriteClick(Terrain terrain) {
-                sessionManager.toggleFavoriteTerrainId(terrain.getId());
+                FieldifyRepository.getInstance(requireContext()).toggleFavorite(sessionManager.getUserId(), Long.parseLong(terrain.getId()));
                 refreshTerrainsList();
             }
         });
@@ -180,63 +184,16 @@ public class HomeFragment extends Fragment {
     }
 
     private void refreshTerrainsList() {
-        String sportQuery = ("Tous".equalsIgnoreCase(selectedCategory) || "🌐 Tous".equalsIgnoreCase(selectedCategory)) ? null : selectedCategory;
-        RetrofitClient.getFieldifyApiService(requireContext()).getTerrains(
-                sportQuery, null, maxPriceFilter > 0 ? maxPriceFilter : null, searchQuery
-        ).enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<List<TerrainDto>> call, @NonNull Response<List<TerrainDto>> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    List<Terrain> apiTerrains = new ArrayList<>();
-                    for (TerrainDto dto : response.body()) {
-                        Terrain t = mapDtoToTerrain(dto);
-                        t.setFavorite(sessionManager.isTerrainFavorite(t.getId()));
-                        apiTerrains.add(t);
-                    }
-                    if (terrainAdapter != null) {
-                        terrainAdapter.updateData(apiTerrains);
-                    }
-                    if (tvEmpty != null) {
-                        tvEmpty.setVisibility(apiTerrains.isEmpty() ? View.VISIBLE : View.GONE);
-                    }
-                } else {
-                    fallbackToMockTerrains();
-                }
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<List<TerrainDto>> call, @NonNull Throwable t) {
-                fallbackToMockTerrains();
-            }
-        });
-    }
-
-    private void fallbackToMockTerrains() {
-        List<Terrain> filtered = MockDataRepository.getInstance().filterTerrains(selectedCategory, searchQuery, maxPriceFilter, null);
-        for (Terrain t : filtered) {
-            t.setFavorite(sessionManager.isTerrainFavorite(t.getId()));
-        }
+        String sportQuery = ("Tous".equalsIgnoreCase(selectedCategory) || "🌐 Tous".equalsIgnoreCase(selectedCategory)) ? null : selectedCategory; 
+        
+        List<Terrain> filtered = FieldifyRepository.getInstance(requireContext()).filterTerrains(sportQuery, searchQuery, maxPriceFilter, null, sessionManager.getUserId());
+        
         if (terrainAdapter != null) {
             terrainAdapter.updateData(filtered);
         }
         if (tvEmpty != null) {
             tvEmpty.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
         }
-    }
-
-    public static Terrain mapDtoToTerrain(TerrainDto dto) {
-        Terrain t = new Terrain();
-        t.setId(dto.getId() != null ? String.valueOf(dto.getId()) : "t_" + System.currentTimeMillis());
-        t.setName(dto.getName() != null ? dto.getName() : "Espace Sportif");
-        t.setCategory(dto.getCategory());
-        t.setZone(dto.getZone());
-        t.setAddress(dto.getAddress() != null ? dto.getAddress() : dto.getZone());
-        t.setPricePerHour(dto.getPricePerHour());
-        t.setRating(dto.getRating());
-        t.setDescription(dto.getDescription() != null ? dto.getDescription() : "");
-        t.setEquipments(dto.getEquipments() != null ? dto.getEquipments() : new ArrayList<>());
-        t.setImageUrls(dto.getImageUrls());
-        return t;
     }
 
     private void showFilterBottomSheet() {

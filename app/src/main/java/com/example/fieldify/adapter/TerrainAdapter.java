@@ -18,6 +18,7 @@ import com.example.fieldify.R;
 import com.example.fieldify.model.Terrain;
 import com.example.fieldify.network.RetrofitClient;
 
+import java.io.File;
 import java.util.List;
 
 public class TerrainAdapter extends RecyclerView.Adapter<TerrainAdapter.TerrainViewHolder> {
@@ -60,12 +61,7 @@ public class TerrainAdapter extends RecyclerView.Adapter<TerrainAdapter.TerrainV
         holder.tvPrice.setText((int) terrain.getPricePerHour() + " DT / h");
 
         if (terrain.getImageUrls() != null && !terrain.getImageUrls().isEmpty() && !TextUtils.isEmpty(terrain.getImageUrls().get(0))) {
-            String fullUrl = RetrofitClient.getFullImageUrl(terrain.getImageUrls().get(0));
-            Glide.with(context)
-                    .load(fullUrl)
-                    .placeholder(R.drawable.img_welcome_sports)
-                    .error(R.drawable.img_welcome_sports)
-                    .into(holder.ivImage);
+            loadTerrainImage(context, terrain.getImageUrls().get(0), holder.ivImage);
         } else if (terrain.getPrimaryImageResId() != 0) {
             Glide.with(context)
                     .load(terrain.getPrimaryImageResId())
@@ -94,6 +90,36 @@ public class TerrainAdapter extends RecyclerView.Adapter<TerrainAdapter.TerrainV
                 listener.onTerrainClick(terrain);
             }
         });
+    }
+
+    public static void loadTerrainImage(Context context, String imageRef, ImageView target) {
+        if (imageRef == null || imageRef.isEmpty()) {
+            target.setImageResource(R.drawable.img_welcome_sports);
+            return;
+        }
+
+        if (imageRef.startsWith("drawable:")) {
+            String drawableName = imageRef.substring(9);
+            int resId = context.getResources().getIdentifier(drawableName, "drawable", context.getPackageName());
+            if (resId != 0) {
+                Glide.with(context)
+                        .load(resId)
+                        .placeholder(R.drawable.img_welcome_sports)
+                        .error(R.drawable.img_welcome_sports)
+                        .into(target);
+            } else {
+                target.setImageResource(R.drawable.img_welcome_sports);
+            }
+        } else if (imageRef.startsWith("file:")) {
+            File file = new File(imageRef.substring(5));
+            Glide.with(context)
+                    .load(file)
+                    .placeholder(R.drawable.img_welcome_sports)
+                    .error(R.drawable.img_welcome_sports)
+                    .into(target);
+        } else {
+            target.setImageResource(R.drawable.img_welcome_sports);
+        }
     }
 
     @Override

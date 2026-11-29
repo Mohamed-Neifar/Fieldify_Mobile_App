@@ -1,199 +1,288 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:background="@drawable/bg_card_white"
-    android:orientation="vertical"
-    android:padding="24dp">
+    android:orientation="vertical">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Réserver un créneau"
-        android:textColor="@color/text_primary"
-        android:textSize="20sp"
-        android:textStyle="bold" />
-
-    <!-- Date Selection -->
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="Date de la réservation :"
-        android:textColor="@color/text_secondary"
-        android:textSize="14sp"
-        android:textStyle="bold" />
-
-    <RadioGroup
-        android:id="@+id/rg_dates"
+    <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:orientation="horizontal">
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
 
-        <RadioButton
-            android:id="@+id/rb_date_1"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:checked="true"
-            android:text="24 Nov"
-            android:textColor="@color/text_primary" />
-
-        <RadioButton
-            android:id="@+id/rb_date_2"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="25 Nov"
-            android:textColor="@color/text_primary" />
-
-        <RadioButton
-            android:id="@+id/rb_date_3"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="26 Nov"
-            android:textColor="@color/text_primary" />
-    </RadioGroup>
-
-    <!-- Time Slot Selection -->
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="Créneau horaire disponible :"
-        android:textColor="@color/text_secondary"
-        android:textSize="14sp"
-        android:textStyle="bold" />
-
-    <RadioGroup
-        android:id="@+id/rg_time_slots"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:orientation="vertical">
-
-        <RadioButton
-            android:id="@+id/rb_slot_1"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:checked="true"
-            android:text="18:00 - 19:30"
-            android:textColor="@color/text_primary" />
+            android:orientation="vertical"
+            android:padding="24dp"
+            android:paddingBottom="24dp">
 
-        <RadioButton
-            android:id="@+id/rb_slot_2"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="19:30 - 21:00"
-            android:textColor="@color/text_primary" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Réserver un créneau"
+                android:textColor="@color/text_primary"
+                android:textSize="20sp"
+                android:textStyle="bold" />
 
-        <RadioButton
-            android:id="@+id/rb_slot_3"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="21:00 - 22:30"
-            android:textColor="@color/text_primary" />
-    </RadioGroup>
+            <!-- Date Selection -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Date de la réservation :"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
-    <!-- Invite Friends AutoCompleteInput -->
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="Inviter des amis (Optionnel) :"
-        android:textColor="@color/text_secondary"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
-    <AutoCompleteTextView
-        android:id="@+id/et_invited_friends"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_marginTop="8dp"
-        android:autofillHints="name"
-        android:background="@drawable/selector_input_field"
-        android:completionThreshold="1"
-        android:hint="Sélectionnez un joueur ou saisissez un e-mail..."
-        android:inputType="textEmailAddress|textPersonName"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp"
-        android:textColor="@color/text_primary"
-        android:textSize="14sp" />
+                <HorizontalScrollView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:scrollbars="none">
 
-    <!-- Mode de Paiement Section -->
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="Mode de paiement :"
-        android:textColor="@color/text_secondary"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+                    <RadioGroup
+                        android:id="@+id/rg_dates"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
 
-    <RadioGroup
-        android:id="@+id/rg_payment_mode"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:orientation="vertical">
+                </HorizontalScrollView>
 
-        <RadioButton
-            android:id="@+id/rb_pay_on_site"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:checked="true"
-            android:text="Paiement sur place (Espèces)"
-            android:textColor="@color/text_primary" />
+                <ImageButton
+                    android:id="@+id/btn_calendar"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_button_orange"
+                    android:src="@android:drawable/ic_menu_today"
+                    app:tint="@color/white"
+                    android:contentDescription="@string/app_name" />
+            </LinearLayout>
 
-        <RadioButton
-            android:id="@+id/rb_pay_online"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Carte bancaire / D17 (Paiement en ligne simulé)"
-            android:textColor="@color/text_primary" />
-    </RadioGroup>
+            <TextView
+                android:id="@+id/tv_selected_date_display"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="@color/orange_primary"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:gravity="center"
+                android:visibility="gone"
+                tools:text="Dimanche 29 Nov 2026" />
 
-    <!-- Total Price Summary Bar -->
+            <!-- Time Slot Selection -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Créneau horaire disponible :"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/cg_time_slots"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip android:id="@+id/rb_slot_1" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Widget.MaterialComponents.Chip.Choice" android:text="09:00 - 10:30" />
+                <com.google.android.material.chip.Chip android:id="@+id/rb_slot_2" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Widget.MaterialComponents.Chip.Choice" android:text="10:30 - 12:00" />
+                <com.google.android.material.chip.Chip android:id="@+id/rb_slot_3" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Widget.MaterialComponents.Chip.Choice" android:text="14:00 - 15:30" />
+                <com.google.android.material.chip.Chip android:id="@+id/rb_slot_4" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Widget.MaterialComponents.Chip.Choice" android:text="15:30 - 17:00" />
+                <com.google.android.material.chip.Chip android:id="@+id/rb_slot_5" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Widget.MaterialComponents.Chip.Choice" android:text="17:00 - 18:30" />
+                <com.google.android.material.chip.Chip android:id="@+id/rb_slot_6" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Widget.MaterialComponents.Chip.Choice" android:text="18:30 - 20:00" />
+                <com.google.android.material.chip.Chip android:id="@+id/rb_slot_7" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Widget.MaterialComponents.Chip.Choice" android:text="20:00 - 21:30" />
+                <com.google.android.material.chip.Chip android:id="@+id/rb_slot_8" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Widget.MaterialComponents.Chip.Choice" android:text="21:30 - 23:00" />
+                <com.google.android.material.chip.Chip android:id="@+id/rb_slot_custom" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Widget.MaterialComponents.Chip.Choice" android:text="⏰ Horaire personnalisé" />
+            </com.google.android.material.chip.ChipGroup>
+
+            <!-- Custom Time Layout -->
+            <LinearLayout
+                android:id="@+id/layout_custom_time"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_input_field"
+                android:orientation="vertical"
+                android:padding="12dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Début du créneau :"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/btn_pick_time"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    style="?android:attr/spinnerStyle"
+                    android:text="Sélectionner l'heure"
+                    android:textColor="@color/text_primary" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Durée :"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+
+                <RadioGroup
+                    android:id="@+id/rg_duration"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+                    <RadioButton android:id="@+id/rb_dur_1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1h" android:layout_weight="1"/>
+                    <RadioButton android:id="@+id/rb_dur_15" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1h30" android:checked="true" android:layout_weight="1"/>
+                    <RadioButton android:id="@+id/rb_dur_2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="2h" android:layout_weight="1"/>
+                </RadioGroup>
+
+                <TextView
+                    android:id="@+id/tv_custom_slot_result"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:textColor="@color/orange_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    tools:text="Créneau calculé : 15:15 - 16:45" />
+
+            </LinearLayout>
+
+            <!-- Invite Friends Custom Input -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Inviter des amis (Optionnel) :"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/et_search_friends"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp"
+                android:autofillHints="name"
+                android:background="@drawable/selector_input_field"
+                android:hint="Rechercher par nom ou e-mail..."
+                android:inputType="textEmailAddress|textPersonName"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_friends_list"
+                android:layout_width="match_parent"
+                android:layout_height="200dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_input_field"
+                android:visibility="gone" />
+
+            <!-- Mode de Paiement Section -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Mode de paiement :"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <RadioGroup
+                android:id="@+id/rg_payment_mode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/rb_pay_on_site"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="Paiement sur place (Espèces)"
+                    android:textColor="@color/text_primary" />
+
+                <RadioButton
+                    android:id="@+id/rb_pay_online"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Carte bancaire / D17 (Paiement en ligne simulé)"
+                    android:textColor="@color/text_primary" />
+            </RadioGroup>
+
+            <!-- Total Price Summary Bar -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="#F8FAFC"
+                android:orientation="horizontal"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Montant total :"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_total_price_summary"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="70.0 DT"
+                    android:textColor="@color/orange_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- Confirm Booking Button Fixed at Bottom -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:background="#F8FAFC"
-        android:orientation="horizontal"
-        android:padding="12dp">
+        android:padding="24dp"
+        android:paddingTop="8dp"
+        android:background="@drawable/bg_card_white"
+        android:elevation="8dp">
 
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Montant total :"
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tv_total_price_summary"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="70.0 DT"
-            android:textColor="@color/orange_primary"
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btn_confirm_booking"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:background="@drawable/selector_button_orange"
+            android:text="Confirmer la réservation"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
             android:textSize="16sp"
             android:textStyle="bold" />
     </LinearLayout>
-
-    <!-- Confirm Booking Button -->
-    <androidx.appcompat.widget.AppCompatButton
-        android:id="@+id/btn_confirm_booking"
-        android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:layout_marginTop="20dp"
-        android:background="@drawable/selector_button_orange"
-        android:text="Confirmer la réservation"
-        android:textAllCaps="false"
-        android:textColor="@color/white"
-        android:textSize="16sp"
-        android:textStyle="bold" />
 
 </LinearLayout>

@@ -25,6 +25,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.fieldify.database.FieldifyRepository;
 import com.example.fieldify.network.RetrofitClient;
 import com.example.fieldify.network.model.AuthResponse;
 import com.example.fieldify.network.model.RegisterRequest;
@@ -136,25 +137,36 @@ public class RegisterActivity extends AppCompatActivity {
             return;
         }
 
+        // Check if user already exists in SQLite
+        if (FieldifyRepository.getInstance(this).getUserByEmail(email) != null) {
+            Toast.makeText(RegisterActivity.this, "Cet e-mail est déjà utilisé.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
         // Show loading state
         setLoadingState(true);
 
+        // We MUST call register on the Spring Boot backend so it creates the user record there.
+        // Otherwise, verify-otp will throw a 404 UserNotFoundException on the backend.
         RegisterRequest registerRequest = new RegisterRequest(fullName, email, phone, password);
         RetrofitClient.getAuthApiService().register(registerRequest).enqueue(new Callback<AuthResponse>() {
             @Override
             public void onResponse(@NonNull Call<AuthResponse> call, @NonNull Response<AuthResponse> response) {
                 setLoadingState(false);
                 if (response.isSuccessful() || response.code() == 201) {
-                    Toast.makeText(RegisterActivity.this, R.string.toast_register_success, Toast.LENGTH_LONG).show();
+                    Toast.makeText(RegisterActivity.this, "Code envoyé par e-mail.", Toast.LENGTH_LONG).show();
                     Intent intent = new Intent(RegisterActivity.this, VerifyEmailActivity.class);
                     intent.putExtra("USER_EMAIL", email);
+                    intent.putExtra("USER_NAME", fullName);
+                    intent.putExtra("USER_PHONE", phone);
+                    intent.putExtra("USER_PASSWORD", password);
                     startActivity(intent);
                     applyActivityTransition(R.anim.slide_in_right, R.anim.slide_out_left);
                     finish();
                 } else if (response.code() == 409) {
                     Toast.makeText(RegisterActivity.this, "Cet e-mail est déjà utilisé.", Toast.LENGTH_LONG).show();
                 } else {
-                    Toast.makeText(RegisterActivity.this, "Erreur lors de l'inscription (" + response.code() + ").", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(RegisterActivity.this, "Erreur serveur : (" + response.code() + ").", Toast.LENGTH_SHORT).show();
                 }
             }
 

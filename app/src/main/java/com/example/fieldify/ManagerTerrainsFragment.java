@@ -16,17 +16,12 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.fieldify.adapter.TerrainAdapter;
 import com.example.fieldify.model.Terrain;
-import com.example.fieldify.network.RetrofitClient;
-import com.example.fieldify.network.model.TerrainDto;
+import com.example.fieldify.database.FieldifyRepository;
 import com.example.fieldify.utils.SessionManager;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
 import java.util.ArrayList;
 import java.util.List;
-
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
 
 public class ManagerTerrainsFragment extends Fragment {
 
@@ -79,37 +74,11 @@ public class ManagerTerrainsFragment extends Fragment {
 
         if (sessionManager.getUserId() <= 0) {
             Toast.makeText(requireContext(), "Session expirée, veuillez vous reconnecter", Toast.LENGTH_LONG).show();
+            return;
         }
 
-        RetrofitClient.getFieldifyApiService(requireContext()).getManagerTerrains().enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<List<TerrainDto>> call, @NonNull Response<List<TerrainDto>> response) {
-                if (!isAdded()) return;
-
-                if (response.isSuccessful() && response.body() != null) {
-                    List<Terrain> list = new ArrayList<>();
-                    for (TerrainDto dto : response.body()) {
-                        Terrain t = HomeFragment.mapDtoToTerrain(dto);
-                        t.setFavorite(sessionManager.isTerrainFavorite(t.getId()));
-                        list.add(t);
-                    }
-                    bindTerrains(list);
-                } else {
-                    String errorMsg = "Erreur chargement terrains : " + response.code();
-                    Toast.makeText(requireContext(), errorMsg, Toast.LENGTH_SHORT).show();
-                    bindTerrains(new ArrayList<>());
-                }
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<List<TerrainDto>> call, @NonNull Throwable t) {
-                if (!isAdded()) return;
-
-                String errorMsg = "Erreur chargement terrains : " + (t.getMessage() != null ? t.getMessage() : "Connexion réseau impossible");
-                Toast.makeText(requireContext(), errorMsg, Toast.LENGTH_SHORT).show();
-                bindTerrains(new ArrayList<>());
-            }
-        });
+        List<Terrain> list = FieldifyRepository.getInstance(requireContext()).getManagerTerrains(sessionManager.getUserId());
+        bindTerrains(list);
     }
 
     private void bindTerrains(List<Terrain> terrains) {
@@ -134,7 +103,7 @@ public class ManagerTerrainsFragment extends Fragment {
 
                 @Override
                 public void onFavoriteClick(Terrain terrain) {
-                    sessionManager.toggleFavoriteTerrainId(terrain.getId());
+                    FieldifyRepository.getInstance(requireContext()).toggleFavorite(sessionManager.getUserId(), Long.parseLong(terrain.getId()));
                     refreshTerrains();
                 }
             });

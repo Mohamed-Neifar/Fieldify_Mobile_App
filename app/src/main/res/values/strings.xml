@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Fieldify</string>
+    <string name="app_name">Fieldify Local</string>
     <string name="logo_field">Field</string>
     <string name="logo_ify">ify</string>
 

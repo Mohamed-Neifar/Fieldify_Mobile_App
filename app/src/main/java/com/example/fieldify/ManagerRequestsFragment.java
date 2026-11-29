@@ -14,18 +14,11 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.fieldify.adapter.ManagerRequestAdapter;
-import com.example.fieldify.data.MockDataRepository;
+import com.example.fieldify.database.FieldifyRepository;
+import com.example.fieldify.utils.SessionManager;
 import com.example.fieldify.model.Reservation;
-import com.example.fieldify.network.RetrofitClient;
-import com.example.fieldify.network.model.ReservationDto;
-import com.example.fieldify.network.model.UpdateReservationStatusRequest;
-
 import java.util.ArrayList;
 import java.util.List;
-
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
 
 public class ManagerRequestsFragment extends Fragment {
 
@@ -49,29 +42,14 @@ public class ManagerRequestsFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        FieldifyRepository.getInstance(requireContext()).syncExpiredBookingsAndInvitations();
         refreshList();
     }
 
     private void refreshList() {
-        RetrofitClient.getFieldifyApiService(requireContext()).getManagerReservations().enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<List<ReservationDto>> call, @NonNull Response<List<ReservationDto>> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    List<Reservation> list = new ArrayList<>();
-                    for (ReservationDto dto : response.body()) {
-                        list.add(MyMatchesFragment.mapReservationDto(dto));
-                    }
-                    bindRequests(list);
-                } else {
-                    bindRequests(MockDataRepository.getInstance().getReservations());
-                }
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<List<ReservationDto>> call, @NonNull Throwable t) {
-                bindRequests(MockDataRepository.getInstance().getReservations());
-            }
-        });
+        SessionManager sessionManager = new SessionManager(requireContext());
+        List<Reservation> list = FieldifyRepository.getInstance(requireContext()).getManagerReservations(sessionManager.getUserId());
+        bindRequests(list);
     }
 
     private void bindRequests(List<Reservation> list) {
@@ -105,21 +83,11 @@ public class ManagerRequestsFragment extends Fragment {
             resId = Long.parseLong(reservation.getId());
         } catch (Exception ignored) {
         }
-
-        RetrofitClient.getFieldifyApiService(requireContext()).updateReservationStatus(resId, new UpdateReservationStatusRequest(status)).enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<Void> call, @NonNull Response<Void> response) {
-                MockDataRepository.getInstance().updateReservationStatus(reservation.getId(), "CONFIRMED".equalsIgnoreCase(status) ? "Confirmé" : "Refusé");
-                Toast.makeText(requireContext(), successMessage, Toast.LENGTH_SHORT).show();
-                refreshList();
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<Void> call, @NonNull Throwable t) {
-                MockDataRepository.getInstance().updateReservationStatus(reservation.getId(), "CONFIRMED".equalsIgnoreCase(status) ? "Confirmé" : "Refusé");
-                Toast.makeText(requireContext(), successMessage, Toast.LENGTH_SHORT).show();
-                refreshList();
-            }
-        });
+        
+        String rejectionReason = "REJECTED".equals(status) ? successMessage : null;
+        FieldifyRepository.getInstance(requireContext()).updateReservationStatus(resId, status, rejectionReason);
+        
+        Toast.makeText(requireContext(), successMessage, Toast.LENGTH_SHORT).show();
+        refreshList();
     }
 }

@@ -52,10 +52,16 @@ public class InvitationAdapter extends RecyclerView.Adapter<InvitationAdapter.In
         String terrainName = invitation.getTerrain() != null ? invitation.getTerrain().getName() : "Espace Sportif";
         holder.tvDetails.setText(terrainName + " • " + invitation.getDate() + " • " + invitation.getTimeSlot());
 
-        if (!"En attente".equalsIgnoreCase(invitation.getStatus())) {
+        if (!"PENDING".equalsIgnoreCase(invitation.getStatus()) && !"En attente".equalsIgnoreCase(invitation.getStatus())) {
             holder.btnAccept.setEnabled(false);
             holder.btnRefuse.setEnabled(false);
-            holder.btnAccept.setText(invitation.getStatus());
+            
+            String label = "Traitée";
+            if ("ACCEPTED".equalsIgnoreCase(invitation.getStatus())) label = "Acceptée";
+            else if ("DECLINED".equalsIgnoreCase(invitation.getStatus())) label = "Refusée";
+            else if ("EXPIRED".equalsIgnoreCase(invitation.getStatus())) label = "Expirée";
+            
+            holder.btnAccept.setText(label);
             holder.btnRefuse.setVisibility(View.GONE);
         } else {
             holder.btnAccept.setEnabled(true);

@@ -15,6 +15,7 @@ public class SessionManager {
     private static final String KEY_USER_EMAIL = "user_email";
     private static final String KEY_USER_PHONE = "user_phone";
     private static final String KEY_USER_ROLE = "user_role";
+    private static final String KEY_USER_PROFILE_IMAGE = "user_profile_image";
 
     private final SharedPreferences pref;
     private final SharedPreferences.Editor editor;
@@ -29,12 +30,19 @@ public class SessionManager {
     }
 
     public void saveUserSession(long id, String name, String email, String phone, String role) {
+        saveUserSession(id, name, email, phone, role, null);
+    }
+    
+    public void saveUserSession(long id, String name, String email, String phone, String role, String profileImageUri) {
         editor.putBoolean(KEY_IS_LOGGED_IN, true);
         editor.putLong(KEY_USER_ID, id);
         editor.putString(KEY_USER_NAME, name != null ? name : "");
         editor.putString(KEY_USER_EMAIL, email != null ? email : "");
         editor.putString(KEY_USER_PHONE, phone != null ? phone : "");
         editor.putString(KEY_USER_ROLE, role != null ? role : "JOUEUR");
+        if (profileImageUri != null) {
+            editor.putString(KEY_USER_PROFILE_IMAGE, profileImageUri);
+        }
         editor.apply();
     }
 
@@ -60,6 +68,15 @@ public class SessionManager {
 
     public String getUserRole() {
         return pref.getString(KEY_USER_ROLE, "JOUEUR");
+    }
+
+    public String getUserProfileImage() {
+        return pref.getString(KEY_USER_PROFILE_IMAGE, null);
+    }
+
+    public void saveUserProfileImage(String uri) {
+        editor.putString(KEY_USER_PROFILE_IMAGE, uri);
+        editor.apply();
     }
 
     public Set<String> getFavoriteTerrainIds() {

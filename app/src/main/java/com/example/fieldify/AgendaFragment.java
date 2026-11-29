@@ -15,19 +15,14 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.fieldify.adapter.ReservationAdapter;
-import com.example.fieldify.data.MockDataRepository;
+import com.example.fieldify.database.FieldifyRepository;
 import com.example.fieldify.model.Reservation;
-import com.example.fieldify.network.RetrofitClient;
-import com.example.fieldify.network.model.ReservationDto;
+import com.example.fieldify.utils.SessionManager;
 
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
-
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
 
 public class AgendaFragment extends Fragment {
 
@@ -78,39 +73,15 @@ public class AgendaFragment extends Fragment {
     }
 
     private void filterReservationsByDate(String date) {
-        RetrofitClient.getFieldifyApiService(requireContext()).getMyReservations().enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<List<ReservationDto>> call, @NonNull Response<List<ReservationDto>> response) {
-                List<Reservation> list = new ArrayList<>();
-                if (response.isSuccessful() && response.body() != null) {
-                    for (ReservationDto dto : response.body()) {
-                        Reservation r = MyMatchesFragment.mapReservationDto(dto);
-                        if (isMatchForDateAndStatus(r, date)) {
-                            list.add(r);
-                        }
-                    }
-                } else {
-                    list = getLocalFilteredReservations(date);
-                }
-                bindAgendaList(list);
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<List<ReservationDto>> call, @NonNull Throwable t) {
-                bindAgendaList(getLocalFilteredReservations(date));
-            }
-        });
-    }
-
-    private List<Reservation> getLocalFilteredReservations(String date) {
-        List<Reservation> allReservations = MockDataRepository.getInstance().getReservations();
+        SessionManager sessionManager = new SessionManager(requireContext());
+        List<Reservation> allReservations = FieldifyRepository.getInstance(requireContext()).getMyReservations(sessionManager.getUserId(), false);
         List<Reservation> filteredList = new ArrayList<>();
         for (Reservation r : allReservations) {
             if (isMatchForDateAndStatus(r, date)) {
                 filteredList.add(r);
             }
         }
-        return filteredList;
+        bindAgendaList(filteredList);
     }
 
     private boolean isMatchForDateAndStatus(Reservation r, String date) {

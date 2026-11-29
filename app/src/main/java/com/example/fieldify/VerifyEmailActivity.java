@@ -28,10 +28,10 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.fieldify.database.FieldifyRepository;
 import com.example.fieldify.network.RetrofitClient;
 import com.example.fieldify.network.model.AuthResponse;
 import com.example.fieldify.network.model.SendOtpRequest;
-import com.example.fieldify.network.model.UserDto;
 import com.example.fieldify.network.model.VerifyOtpRequest;
 import com.example.fieldify.utils.SessionManager;
 
@@ -42,6 +42,9 @@ import retrofit2.Response;
 public class VerifyEmailActivity extends AppCompatActivity {
 
     private String userEmail = "";
+    private String userName = "";
+    private String userPhone = "";
+    private String userPassword = "";
     private EditText etOtp1, etOtp2, etOtp3, etOtp4, etOtp5;
     private Button btnVerifySubmit;
     private TextView tvCardSubtitle;
@@ -58,8 +61,19 @@ public class VerifyEmailActivity extends AppCompatActivity {
             return insets;
         });
 
-        if (getIntent() != null && getIntent().hasExtra("USER_EMAIL")) {
-            userEmail = getIntent().getStringExtra("USER_EMAIL");
+        if (getIntent() != null) {
+            if (getIntent().hasExtra("USER_EMAIL")) {
+                userEmail = getIntent().getStringExtra("USER_EMAIL");
+            }
+            if (getIntent().hasExtra("USER_NAME")) {
+                userName = getIntent().getStringExtra("USER_NAME");
+            }
+            if (getIntent().hasExtra("USER_PHONE")) {
+                userPhone = getIntent().getStringExtra("USER_PHONE");
+            }
+            if (getIntent().hasExtra("USER_PASSWORD")) {
+                userPassword = getIntent().getStringExtra("USER_PASSWORD");
+            }
         }
 
         initUI();
@@ -164,43 +178,25 @@ public class VerifyEmailActivity extends AppCompatActivity {
             @Override
             public void onResponse(@NonNull Call<AuthResponse> call, @NonNull Response<AuthResponse> response) {
                 setLoadingState(false);
-                if (response.isSuccessful() && response.body() != null) {
-                    AuthResponse auth = response.body();
-                    SessionManager sessionManager = new SessionManager(VerifyEmailActivity.this);
+                // We only check if the HTTP status is successful (e.g. 200 OK)
+                if (response.isSuccessful()) {
+                    
+                    // Insert into SQLite
+                    String role = "PLAYER"; // Default for new users
+                    long userId = FieldifyRepository.getInstance(VerifyEmailActivity.this).registerUser(
+                            userName, userEmail, userPassword, userPhone, role);
 
-                    UserDto user = auth.getUser();
-                    if (user != null && user.getId() != null) {
-                        sessionManager.saveUserSession(
-                                user.getId(),
-                                user.getName(),
-                                user.getEmail(),
-                                user.getPhone(),
-                                user.getRole()
-                        );
-                    } else if (auth.getId() != null) {
-                        sessionManager.saveUserSession(
-                                auth.getId(),
-                                auth.getName(),
-                                auth.getEmail(),
-                                "",
-                                auth.getRole()
-                        );
-                    }
+                    SessionManager sessionManager = new SessionManager(VerifyEmailActivity.this);
+                    sessionManager.saveUserSession(userId, userName, userEmail, userPhone, role);
 
                     Toast.makeText(VerifyEmailActivity.this, "Compte vérifié avec succès !", Toast.LENGTH_LONG).show();
 
-                    String role = sessionManager.getUserRole();
-                    Intent intent;
-                    if ("MANAGER".equalsIgnoreCase(role) || "GESTIONNAIRE".equalsIgnoreCase(role)) {
-                        intent = new Intent(VerifyEmailActivity.this, ManagerDashboardActivity.class);
-                    } else {
-                        intent = new Intent(VerifyEmailActivity.this, HomeActivity.class);
-                    }
+                    Intent intent = new Intent(VerifyEmailActivity.this, HomeActivity.class);
                     startActivity(intent);
                     applyActivityTransition(R.anim.slide_in_left, R.anim.slide_out_right);
                     finish();
                 } else {
-                    Toast.makeText(VerifyEmailActivity.this, "Code OTP invalide ou expiré.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(VerifyEmailActivity.this, "Erreur (Code: " + response.code() + ") - " + response.message(), Toast.LENGTH_LONG).show();
                 }
             }
 

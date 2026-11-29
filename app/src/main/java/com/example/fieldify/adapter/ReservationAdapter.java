@@ -52,20 +52,42 @@ public class ReservationAdapter extends RecyclerView.Adapter<ReservationAdapter.
         holder.tvTime.setText(reservation.getTimeSlot());
         holder.tvStatus.setText(reservation.getStatus());
 
-        if ("Confirmé".equalsIgnoreCase(reservation.getStatus())) {
+        if ("Confirmé".equalsIgnoreCase(reservation.getStatus()) || "CONFIRMED".equalsIgnoreCase(reservation.getStatus())) {
             holder.tvStatus.setBackgroundResource(R.drawable.bg_badge_status_confirmed);
             holder.tvStatus.setTextColor(Color.parseColor("#10B981"));
-        } else {
+            holder.tvStatus.setText("Confirmé");
+        } else if ("En attente".equalsIgnoreCase(reservation.getStatus()) || "PENDING".equalsIgnoreCase(reservation.getStatus())) {
             holder.tvStatus.setBackgroundResource(R.drawable.bg_badge_status_pending);
             holder.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.orange_primary));
+            holder.tvStatus.setText("En attente");
+        } else if ("COMPLETED".equalsIgnoreCase(reservation.getStatus())) {
+            holder.tvStatus.setBackgroundResource(R.drawable.bg_chip_category_inactive);
+            holder.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.text_secondary));
+            holder.tvStatus.setText("Terminé");
+        } else {
+            // EXPIRED, CANCELLED, REJECTED
+            holder.tvStatus.setBackgroundResource(R.drawable.bg_chip_category_inactive);
+            holder.tvStatus.setTextColor(Color.parseColor("#EF4444")); // Red
+            if ("EXPIRED".equalsIgnoreCase(reservation.getStatus())) {
+                holder.tvStatus.setText("Expiré");
+            } else if ("REJECTED".equalsIgnoreCase(reservation.getStatus())) {
+                holder.tvStatus.setText("Refusé");
+            } else {
+                holder.tvStatus.setText("Annulé");
+            }
         }
 
         String terrainName = reservation.getTerrain() != null ? reservation.getTerrain().getName() : "Espace Sportif";
         holder.tvTerrainName.setText("Match • " + terrainName);
         holder.tvDate.setText("Date : " + reservation.getDate());
+        
+        boolean isPastOrClosed = !"PENDING".equalsIgnoreCase(reservation.getStatus()) 
+                                && !"CONFIRMED".equalsIgnoreCase(reservation.getStatus())
+                                && !"En attente".equalsIgnoreCase(reservation.getStatus())
+                                && !"Confirmé".equalsIgnoreCase(reservation.getStatus());
 
         if (reservation.isOrganizer()) {
-            holder.btnInviteFriend.setVisibility(View.VISIBLE);
+            holder.btnInviteFriend.setVisibility(isPastOrClosed ? View.GONE : View.VISIBLE);
 
             if (reservation.getInvitedFriends() != null && !reservation.getInvitedFriends().isEmpty()) {
                 StringBuilder sb = new StringBuilder("Amis invités : ");

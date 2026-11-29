@@ -20,11 +20,8 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.example.fieldify.data.MockDataRepository;
-import com.example.fieldify.model.Terrain;
-import com.example.fieldify.network.RetrofitClient;
-import com.example.fieldify.network.model.CreateTerrainRequest;
-import com.example.fieldify.network.model.TerrainDto;
+import com.example.fieldify.database.FieldifyRepository;
+import com.example.fieldify.utils.SessionManager;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 
@@ -133,45 +130,30 @@ public class AddTerrainActivity extends AppCompatActivity {
     }
 
     private void uploadPhotosAndPublish() {
-        List<MultipartBody.Part> parts = new ArrayList<>();
+        List<String> imageUrls = new ArrayList<>();
+        File imagesDir = new File(getFilesDir(), "terrain_images");
+        if (!imagesDir.exists()) {
+            imagesDir.mkdirs();
+        }
 
         for (int i = 0; i < selectedPhotoUris.size(); i++) {
             Uri uri = selectedPhotoUris.get(i);
             try {
-                File file = getFileFromUri(uri, "photo_" + System.currentTimeMillis() + "_" + i + ".jpg");
-                RequestBody requestFile = RequestBody.create(MediaType.parse("image/*"), file);
-                MultipartBody.Part body = MultipartBody.Part.createFormData("files", file.getName(), requestFile);
-                parts.add(body);
-            } catch (Exception ignored) {
+                String fileName = "terrain_" + java.util.UUID.randomUUID().toString() + ".jpg";
+                File file = new File(imagesDir, fileName);
+                copyUriToFile(uri, file);
+                imageUrls.add("file:" + file.getAbsolutePath());
+            } catch (Exception e) {
+                e.printStackTrace();
             }
         }
-
-        if (parts.isEmpty()) {
-            sendCreateTerrainRequest(new ArrayList<>());
-            return;
-        }
-
-        RetrofitClient.getFieldifyApiService(this).uploadFiles(parts).enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<List<String>> call, @NonNull Response<List<String>> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    sendCreateTerrainRequest(response.body());
-                } else {
-                    sendCreateTerrainRequest(new ArrayList<>());
-                }
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<List<String>> call, @NonNull Throwable t) {
-                sendCreateTerrainRequest(new ArrayList<>());
-            }
-        });
+        
+        sendCreateTerrainRequest(imageUrls);
     }
-
-    private File getFileFromUri(Uri uri, String fileName) throws IOException {
-        File tempFile = new File(getCacheDir(), fileName);
+    
+    private void copyUriToFile(Uri uri, File destFile) throws IOException {
         try (InputStream inputStream = getContentResolver().openInputStream(uri);
-             FileOutputStream outputStream = new FileOutputStream(tempFile)) {
+             FileOutputStream outputStream = new FileOutputStream(destFile)) {
             if (inputStream != null) {
                 byte[] buffer = new byte[8192];
                 int read;
@@ -181,7 +163,6 @@ public class AddTerrainActivity extends AppCompatActivity {
                 outputStream.flush();
             }
         }
-        return tempFile;
     }
 
     private void sendCreateTerrainRequest(List<String> imageUrls) {
@@ -212,63 +193,35 @@ public class AddTerrainActivity extends AppCompatActivity {
             selectedEquipments = Arrays.asList("Parking", "Vestiaires", "Éclairage LED");
         }
 
-        CreateTerrainRequest request = new CreateTerrainRequest(
+        if (imageUrls == null || imageUrls.isEmpty()) {
+            imageUrls = new ArrayList<>(Arrays.asList("drawable:img_welcome_sports"));
+        }
+        
+        String equipStr = TextUtils.join(",", selectedEquipments);
+        String imageStr = TextUtils.join("||", imageUrls);
+        
+        SessionManager sessionManager = new SessionManager(this);
+        
+        long id = FieldifyRepository.getInstance(this).addTerrain(
+                sessionManager.getUserId(),
                 selectedCategory,
                 title,
                 TextUtils.isEmpty(description) ? "Nouveau terrain de haut niveau à " + zone : description,
                 TextUtils.isEmpty(address) ? zone : address,
                 zone,
                 price,
-                selectedEquipments,
-                imageUrls
+                equipStr,
+                imageStr
         );
-
-        final double finalPrice = price;
-        final List<String> finalEquipments = selectedEquipments;
-
-        RetrofitClient.getFieldifyApiService(this).createManagerTerrain(request).enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<TerrainDto> call, @NonNull Response<TerrainDto> response) {
-                btnPublish.setEnabled(true);
-                btnPublish.setText("Publier le terrain");
-                if (response.isSuccessful() && response.body() != null) {
-                    Terrain newTerrain = HomeFragment.mapDtoToTerrain(response.body());
-                    MockDataRepository.getInstance().addTerrain(newTerrain);
-                    Toast.makeText(AddTerrainActivity.this, "Espace sportif " + title + " publié avec succès !", Toast.LENGTH_LONG).show();
-                    finish();
-                } else {
-                    fallbackLocalPublish(title, selectedCategory, zone, address, finalPrice, description, finalEquipments, imageUrls);
-                }
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<TerrainDto> call, @NonNull Throwable t) {
-                btnPublish.setEnabled(true);
-                btnPublish.setText("Publier le terrain");
-                fallbackLocalPublish(title, selectedCategory, zone, address, finalPrice, description, finalEquipments, imageUrls);
-            }
-        });
-    }
-
-    private void fallbackLocalPublish(String title, String category, String zone, String address, double price, String description, List<String> equipments, List<String> imageUrls) {
-        Terrain localTerrain = new Terrain(
-                "t_" + System.currentTimeMillis(),
-                title,
-                category,
-                zone,
-                TextUtils.isEmpty(address) ? zone : address,
-                price,
-                4.9,
-                description,
-                equipments,
-                Arrays.asList(R.drawable.img_welcome_sports),
-                false
-        );
-        if (imageUrls != null && !imageUrls.isEmpty()) {
-            localTerrain.setImageUrls(imageUrls);
+        
+        btnPublish.setEnabled(true);
+        btnPublish.setText("Publier le terrain");
+        
+        if (id > 0) {
+            Toast.makeText(this, "Espace sportif " + title + " publié avec succès !", Toast.LENGTH_LONG).show();
+            finish();
+        } else {
+            Toast.makeText(this, "Erreur lors de la publication.", Toast.LENGTH_SHORT).show();
         }
-        MockDataRepository.getInstance().addTerrain(localTerrain);
-        Toast.makeText(this, "Espace sportif " + title + " publié !", Toast.LENGTH_LONG).show();
-        finish();
     }
 }

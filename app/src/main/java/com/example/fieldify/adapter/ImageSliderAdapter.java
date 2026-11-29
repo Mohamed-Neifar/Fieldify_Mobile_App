@@ -12,8 +12,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
 import com.example.fieldify.R;
-import com.example.fieldify.network.RetrofitClient;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -41,14 +39,9 @@ public class ImageSliderAdapter extends RecyclerView.Adapter<ImageSliderAdapter.
     public void onBindViewHolder(@NonNull SliderViewHolder holder, int position) {
         Object item = imageSources.get(position);
         if (item instanceof String) {
-            String url = (String) item;
-            if (!TextUtils.isEmpty(url)) {
-                String fullUrl = RetrofitClient.getFullImageUrl(url);
-                Glide.with(context)
-                        .load(fullUrl)
-                        .placeholder(R.drawable.img_welcome_sports)
-                        .error(R.drawable.img_welcome_sports)
-                        .into(holder.imageView);
+            String imageRef = (String) item;
+            if (!TextUtils.isEmpty(imageRef)) {
+                TerrainAdapter.loadTerrainImage(context, imageRef, holder.imageView);
             }
         } else if (item instanceof Integer) {
             int resId = (Integer) item;

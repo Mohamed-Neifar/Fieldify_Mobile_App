@@ -25,14 +25,9 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.example.fieldify.network.RetrofitClient;
-import com.example.fieldify.network.model.AuthResponse;
-import com.example.fieldify.network.model.LoginRequest;
+import com.example.fieldify.database.FieldifyRepository;
+import com.example.fieldify.model.User;
 import com.example.fieldify.utils.SessionManager;
-
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
 
 public class LoginActivity extends AppCompatActivity {
 
@@ -160,42 +155,25 @@ public class LoginActivity extends AppCompatActivity {
 
         setLoadingState(true);
 
-        LoginRequest loginRequest = new LoginRequest(email, password);
-        RetrofitClient.getAuthApiService().login(loginRequest).enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<AuthResponse> call, @NonNull Response<AuthResponse> response) {
-                setLoadingState(false);
-                if (response.isSuccessful() && response.body() != null) {
-                    AuthResponse auth = response.body();
-                    long userId = auth.getId() != null ? auth.getId() : 1L;
-                    String name = !TextUtils.isEmpty(auth.getName()) ? auth.getName() : "Utilisateur";
-                    String userEmail = !TextUtils.isEmpty(auth.getEmail()) ? auth.getEmail() : email;
-                    String role = !TextUtils.isEmpty(auth.getRole()) ? auth.getRole() : "JOUEUR";
-
-                    sessionManager.saveUserSession(userId, name, userEmail, role);
-                    Toast.makeText(LoginActivity.this, R.string.toast_login_success, Toast.LENGTH_LONG).show();
-
-                    redirectBasedOnRole(role);
-                } else if (response.code() == 403) {
-                    Toast.makeText(LoginActivity.this, "Compte non vérifié. Veuillez saisir votre code OTP.", Toast.LENGTH_LONG).show();
-                    Intent intent = new Intent(LoginActivity.this, VerifyEmailActivity.class);
-                    intent.putExtra("USER_EMAIL", email);
-                    startActivity(intent);
-                    applyActivityTransition(R.anim.slide_in_right, R.anim.slide_out_left);
-                    finish();
-                } else if (response.code() == 401) {
-                    Toast.makeText(LoginActivity.this, "E-mail ou mot de passe incorrect.", Toast.LENGTH_LONG).show();
-                } else {
-                    Toast.makeText(LoginActivity.this, "Erreur de connexion (" + response.code() + ").", Toast.LENGTH_SHORT).show();
-                }
+        User user = FieldifyRepository.getInstance(this).authenticateUser(email, password);
+        setLoadingState(false);
+        
+        if (user != null) {
+            if (!user.isVerified()) {
+                Toast.makeText(LoginActivity.this, "Compte non vérifié. Veuillez saisir votre code OTP.", Toast.LENGTH_LONG).show();
+                Intent intent = new Intent(LoginActivity.this, VerifyEmailActivity.class);
+                intent.putExtra("USER_EMAIL", email);
+                startActivity(intent);
+                applyActivityTransition(R.anim.slide_in_right, R.anim.slide_out_left);
+                finish();
+            } else {
+                sessionManager.saveUserSession(user.getId(), user.getName(), user.getEmail(), user.getPhone(), user.getRole());
+                Toast.makeText(LoginActivity.this, R.string.toast_login_success, Toast.LENGTH_LONG).show();
+                redirectBasedOnRole(user.getRole());
             }
-
-            @Override
-            public void onFailure(@NonNull Call<AuthResponse> call, @NonNull Throwable t) {
-                setLoadingState(false);
-                Toast.makeText(LoginActivity.this, "Impossible de contacter le serveur : " + t.getLocalizedMessage(), Toast.LENGTH_LONG).show();
-            }
-        });
+        } else {
+            Toast.makeText(LoginActivity.this, "E-mail ou mot de passe incorrect.", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void setLoadingState(boolean isLoading) {

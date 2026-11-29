@@ -25,22 +25,34 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.example.fieldify.adapter.ImageSliderAdapter;
-import com.example.fieldify.data.MockDataRepository;
-import com.example.fieldify.model.Reservation;
+import android.text.Editable;
+import android.text.TextWatcher;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.example.fieldify.adapter.SelectableUserAdapter;
+import com.example.fieldify.database.FieldifyRepository;
+import com.example.fieldify.model.User;
 import com.example.fieldify.model.Terrain;
-import com.example.fieldify.network.RetrofitClient;
-import com.example.fieldify.network.model.CreateReservationRequest;
-import com.example.fieldify.network.model.ReservationDto;
-import com.example.fieldify.network.model.TerrainDto;
-import com.example.fieldify.network.model.UserDto;
+import com.example.fieldify.model.Reservation;
 import com.example.fieldify.utils.SessionManager;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import android.widget.FrameLayout;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Calendar;
 import java.util.List;
+import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
+import java.util.Locale;
+import java.text.SimpleDateFormat;
+import android.widget.LinearLayout;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -115,33 +127,11 @@ public class TerrainDetailActivity extends AppCompatActivity {
     }
 
     private void fetchTerrainDetail() {
-        RetrofitClient.getFieldifyApiService(this).getTerrainDetail(terrainLongId).enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<TerrainDto> call, @NonNull Response<TerrainDto> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    currentTerrain = HomeFragment.mapDtoToTerrain(response.body());
-                    bindData();
-                } else {
-                    fallbackToMockTerrain();
-                }
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<TerrainDto> call, @NonNull Throwable t) {
-                fallbackToMockTerrain();
-            }
-        });
-    }
-
-    private void fallbackToMockTerrain() {
-        currentTerrain = MockDataRepository.getInstance().getTerrainById(terrainIdStr);
+        currentTerrain = FieldifyRepository.getInstance(this).getTerrainById(terrainLongId, sessionManager.getUserId());
         if (currentTerrain == null) {
             Toast.makeText(this, "Espace non trouvé.", Toast.LENGTH_SHORT).show();
             finish();
             return;
-        }
-        if (currentTerrain.getImageResIds() == null || currentTerrain.getImageResIds().isEmpty()) {
-            currentTerrain.setImageResIds(Arrays.asList(R.drawable.img_welcome_sports));
         }
         bindData();
     }
@@ -174,9 +164,9 @@ public class TerrainDetailActivity extends AppCompatActivity {
     }
 
     private void bindEquipments(List<String> equipments) {
-        if (equipments == null) equipments = new ArrayList<>();
+        List<String> list = equipments != null ? equipments : new ArrayList<>();
         List<String> lowerEquip = new ArrayList<>();
-        for (String eq : equipments) {
+        for (String eq : list) {
             if (eq != null) lowerEquip.add(eq.toLowerCase().trim());
         }
 
@@ -189,7 +179,7 @@ public class TerrainDetailActivity extends AppCompatActivity {
 
     private void updateFavoriteIcon() {
         if (currentTerrain != null) {
-            boolean isFav = sessionManager.isTerrainFavorite(currentTerrain.getId());
+            boolean isFav = FieldifyRepository.getInstance(this).isFavorite(sessionManager.getUserId(), terrainLongId);
             currentTerrain.setFavorite(isFav);
             btnFavorite.setImageResource(isFav ? R.drawable.ic_heart_filled : R.drawable.ic_heart_outline);
         }
@@ -200,7 +190,7 @@ public class TerrainDetailActivity extends AppCompatActivity {
 
         btnFavorite.setOnClickListener(v -> {
             if (currentTerrain != null) {
-                sessionManager.toggleFavoriteTerrainId(currentTerrain.getId());
+                FieldifyRepository.getInstance(this).toggleFavorite(sessionManager.getUserId(), terrainLongId);
                 updateFavoriteIcon();
                 Toast.makeText(this, currentTerrain.isFavorite() ? "Ajouté aux favoris" : "Retiré des favoris", Toast.LENGTH_SHORT).show();
             }
@@ -209,60 +199,150 @@ public class TerrainDetailActivity extends AppCompatActivity {
         btnBookSlot.setOnClickListener(v -> showBookingDialog());
     }
 
+    private String selectedDateIso = "";
+    private String selectedCustomSlotStr = "";
+    private double currentSlotDuration = 1.5;
+    
     private void showBookingDialog() {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         View sheetView = LayoutInflater.from(this).inflate(R.layout.dialog_booking, null);
 
+        dialog.setOnShowListener(dialogInterface -> {
+            BottomSheetDialog d = (BottomSheetDialog) dialogInterface;
+            FrameLayout bottomSheet = d.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bottomSheet != null) {
+                BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(bottomSheet);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+                behavior.setSkipCollapsed(true);
+            }
+        });
+
         RadioGroup rgDates = sheetView.findViewById(R.id.rg_dates);
-        RadioGroup rgSlots = sheetView.findViewById(R.id.rg_time_slots);
+        ChipGroup cgSlots = sheetView.findViewById(R.id.cg_time_slots);
         RadioGroup rgPayment = sheetView.findViewById(R.id.rg_payment_mode);
-        AutoCompleteTextView etFriends = sheetView.findViewById(R.id.et_invited_friends);
+        ImageButton btnCalendar = sheetView.findViewById(R.id.btn_calendar);
+        TextView tvSelectedDateDisplay = sheetView.findViewById(R.id.tv_selected_date_display);
+        
+        LinearLayout layoutCustomTime = sheetView.findViewById(R.id.layout_custom_time);
+        Button btnPickTime = sheetView.findViewById(R.id.btn_pick_time);
+        RadioGroup rgDuration = sheetView.findViewById(R.id.rg_duration);
+        TextView tvCustomSlotResult = sheetView.findViewById(R.id.tv_custom_slot_result);
+        
+        EditText etSearchFriends = sheetView.findViewById(R.id.et_search_friends);
+        RecyclerView rvFriendsList = sheetView.findViewById(R.id.rv_friends_list);
+        rvFriendsList.setLayoutManager(new LinearLayoutManager(this));
+        
         TextView tvTotalPrice = sheetView.findViewById(R.id.tv_total_price_summary);
         Button btnConfirm = sheetView.findViewById(R.id.btn_confirm_booking);
 
-        if (tvTotalPrice != null && currentTerrain != null) {
-            tvTotalPrice.setText((int) currentTerrain.getPricePerHour() + " DT");
+        SelectableUserAdapter friendsAdapter = setupFriendsList(etSearchFriends, rvFriendsList);
+
+        // Setup dates (Today + next 6 days)
+        Calendar cal = Calendar.getInstance();
+        SimpleDateFormat sdfDisplay = new SimpleDateFormat("dd MMM", Locale.FRANCE);
+        SimpleDateFormat sdfIso = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        
+        for (int i = 0; i < 7; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(View.generateViewId());
+            rb.setText(sdfDisplay.format(cal.getTime()));
+            rb.setTag(sdfIso.format(cal.getTime()));
+            rb.setPadding(32, 16, 32, 16);
+            
+            RadioGroup.LayoutParams params = new RadioGroup.LayoutParams(RadioGroup.LayoutParams.WRAP_CONTENT, RadioGroup.LayoutParams.WRAP_CONTENT);
+            params.setMargins(0, 0, 16, 0);
+            rgDates.addView(rb, params);
+            
+            if (i == 0) {
+                rb.setChecked(true);
+                selectedDateIso = (String) rb.getTag();
+                updateDateDisplay(tvSelectedDateDisplay, cal.getTimeInMillis());
+            }
+            cal.add(Calendar.DAY_OF_YEAR, 1);
         }
+        
+        btnCalendar.setOnClickListener(v -> {
+            Calendar today = Calendar.getInstance();
+            DatePickerDialog dpd = new DatePickerDialog(this, (view, year, month, dayOfMonth) -> {
+                Calendar chosen = Calendar.getInstance();
+                chosen.set(year, month, dayOfMonth);
+                selectedDateIso = sdfIso.format(chosen.getTime());
+                rgDates.clearCheck();
+                updateDateDisplay(tvSelectedDateDisplay, chosen.getTimeInMillis());
+                fetchBookedSlots(selectedDateIso, cgSlots);
+            }, today.get(Calendar.YEAR), today.get(Calendar.MONTH), today.get(Calendar.DAY_OF_MONTH));
+            dpd.getDatePicker().setMinDate(today.getTimeInMillis());
+            dpd.show();
+        });
 
-        // Fetch registered players for autocomplete dropdown
-        fetchRegisteredPlayers(etFriends);
-
-        // Fetch already booked slots for default date
-        fetchBookedSlots("2026-11-24", rgSlots);
+        fetchBookedSlots(selectedDateIso, cgSlots);
 
         rgDates.setOnCheckedChangeListener((group, checkedId) -> {
-            String date = "2026-11-24";
-            if (checkedId == R.id.rb_date_2) date = "2026-11-25";
-            else if (checkedId == R.id.rb_date_3) date = "2026-11-26";
-            fetchBookedSlots(date, rgSlots);
+            if (checkedId != -1) {
+                RadioButton rb = sheetView.findViewById(checkedId);
+                selectedDateIso = (String) rb.getTag();
+                tvSelectedDateDisplay.setVisibility(View.GONE);
+                fetchBookedSlots(selectedDateIso, cgSlots);
+            }
+        });
+        
+        cgSlots.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            if (!checkedIds.isEmpty()) {
+                int checkedId = checkedIds.get(0);
+                if (checkedId == R.id.rb_slot_custom) {
+                    layoutCustomTime.setVisibility(View.VISIBLE);
+                    updateTotalPrice(tvTotalPrice, currentSlotDuration);
+                    validateCustomSlot(tvCustomSlotResult, btnConfirm, cgSlots);
+                } else {
+                    layoutCustomTime.setVisibility(View.GONE);
+                    updateTotalPrice(tvTotalPrice, 1.5);
+                    btnConfirm.setEnabled(true);
+                }
+            }
+        });
+        
+        btnPickTime.setOnClickListener(v -> {
+            TimePickerDialog tpd = new TimePickerDialog(this, (view, hourOfDay, minute) -> {
+                String timeStr = String.format(Locale.US, "%02d:%02d", hourOfDay, minute);
+                btnPickTime.setText(timeStr);
+                btnPickTime.setTag(timeStr);
+                updateCustomSlotPreview(tvCustomSlotResult, btnPickTime, cgSlots, btnConfirm);
+            }, 18, 0, true);
+            tpd.show();
+        });
+        
+        rgDuration.setOnCheckedChangeListener((group, checkedId) -> {
+            if (checkedId == R.id.rb_dur_1) currentSlotDuration = 1.0;
+            else if (checkedId == R.id.rb_dur_15) currentSlotDuration = 1.5;
+            else if (checkedId == R.id.rb_dur_2) currentSlotDuration = 2.0;
+            
+            updateTotalPrice(tvTotalPrice, currentSlotDuration);
+            updateCustomSlotPreview(tvCustomSlotResult, btnPickTime, cgSlots, btnConfirm);
         });
 
         btnConfirm.setOnClickListener(v -> {
-            String selectedDate = "2026-11-24";
-            int dateId = rgDates.getCheckedRadioButtonId();
-            if (dateId == R.id.rb_date_2) selectedDate = "2026-11-25";
-            else if (dateId == R.id.rb_date_3) selectedDate = "2026-11-26";
-
-            String selectedSlot = "18:00 - 19:30";
-            int slotId = rgSlots.getCheckedRadioButtonId();
-            if (slotId == R.id.rb_slot_2) selectedSlot = "19:30 - 21:00";
-            else if (slotId == R.id.rb_slot_3) selectedSlot = "21:00 - 22:30";
-
-            selectedSlot = getCleanSlotName(selectedSlot);
-
-            List<String> friendsList = new ArrayList<>();
-            String friendsText = etFriends.getText() != null ? etFriends.getText().toString().trim() : "";
-            if (!TextUtils.isEmpty(friendsText)) {
-                String[] names = friendsText.split(",");
-                for (String name : names) {
-                    if (!TextUtils.isEmpty(name.trim())) {
-                        friendsList.add(name.trim());
-                    }
+            String selectedSlot = "";
+            int slotId = -1;
+            List<Integer> checkedIds = cgSlots.getCheckedChipIds();
+            if (!checkedIds.isEmpty()) {
+                slotId = checkedIds.get(0);
+            }
+            
+            if (slotId == R.id.rb_slot_custom) {
+                selectedSlot = selectedCustomSlotStr;
+                if (TextUtils.isEmpty(selectedSlot)) {
+                    Toast.makeText(this, "Veuillez choisir une heure de début.", Toast.LENGTH_SHORT).show();
+                    return;
                 }
+            } else if (slotId != -1) {
+                Chip rb = sheetView.findViewById(slotId);
+                selectedSlot = getCleanSlotName(rb.getText().toString());
+            } else {
+                Toast.makeText(this, "Veuillez sélectionner un créneau horaire.", Toast.LENGTH_SHORT).show();
+                return;
             }
 
-            final String finalDate = selectedDate;
-            final String finalSlot = selectedSlot;
+            List<String> friendsList = friendsAdapter.getSelectedEmails();
             final boolean isOnlinePay = rgPayment != null && rgPayment.getCheckedRadioButtonId() == R.id.rb_pay_online;
 
             if (isOnlinePay) {
@@ -270,110 +350,205 @@ public class TerrainDetailActivity extends AppCompatActivity {
                 btnConfirm.setText("Validation du paiement D17...");
                 Toast.makeText(TerrainDetailActivity.this, "Validation du paiement en ligne en cours...", Toast.LENGTH_SHORT).show();
 
+                final String finalSlot = selectedSlot;
                 new Handler(Looper.getMainLooper()).postDelayed(() -> {
                     Toast.makeText(TerrainDetailActivity.this, "Paiement validé — Réservation confirmée !", Toast.LENGTH_SHORT).show();
-                    sendReservationApi(finalDate, finalSlot, friendsList, dialog, true);
+                    sendReservationApi(selectedDateIso, finalSlot, friendsList, dialog, true, currentSlotDuration);
                 }, 1000);
             } else {
-                sendReservationApi(finalDate, finalSlot, friendsList, dialog, false);
+                sendReservationApi(selectedDateIso, selectedSlot, friendsList, dialog, false, currentSlotDuration);
             }
         });
 
         dialog.setContentView(sheetView);
         dialog.show();
     }
-
-    private void fetchRegisteredPlayers(AutoCompleteTextView actvFriends) {
-        if (actvFriends == null) return;
-
-        RetrofitClient.getFieldifyApiService(this).getRegisteredPlayers().enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<List<UserDto>> call, @NonNull Response<List<UserDto>> response) {
-                List<String> playerItems = new ArrayList<>();
-                if (response.isSuccessful() && response.body() != null) {
-                    for (UserDto u : response.body()) {
-                        if (!TextUtils.isEmpty(u.getEmail())) {
-                            playerItems.add(u.getName() + " (" + u.getEmail() + ")");
-                        }
-                    }
-                }
-                if (playerItems.isEmpty()) {
-                    playerItems.addAll(Arrays.asList("Ahmed Ben Ali (ahmed@gmail.com)", "Youssef Mahfoudh (youssef@gmail.com)", "Karim Siala (karim@gmail.com)"));
-                }
-                ArrayAdapter<String> adapter = new ArrayAdapter<>(TerrainDetailActivity.this, android.R.layout.simple_dropdown_item_1line, playerItems);
-                actvFriends.setAdapter(adapter);
+    
+    private void updateDateDisplay(TextView tv, long millis) {
+        SimpleDateFormat sdf = new SimpleDateFormat("EEEE dd MMMM yyyy", Locale.FRANCE);
+        tv.setText(sdf.format(millis));
+        tv.setVisibility(View.VISIBLE);
+    }
+    
+    private void updateTotalPrice(TextView tv, double durationHours) {
+        if (currentTerrain != null && tv != null) {
+            double total = currentTerrain.getPricePerHour() * durationHours;
+            tv.setText(String.format(Locale.US, "%.1f DT", total));
+        }
+    }
+    
+    private void updateCustomSlotPreview(TextView tvResult, Button btnPick, ChipGroup cgSlots, Button btnConfirm) {
+        if (btnPick.getTag() == null) {
+            tvResult.setText("Veuillez choisir l'heure de début");
+            tvResult.setTextColor(getColor(R.color.text_secondary));
+            btnConfirm.setEnabled(false);
+            return;
+        }
+        
+        String startStr = (String) btnPick.getTag();
+        String[] parts = startStr.split(":");
+        int startMin = Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1]);
+        int endMin = startMin + (int)(currentSlotDuration * 60);
+        
+        int endHour = (endMin / 60) % 24;
+        int endM = endMin % 60;
+        
+        selectedCustomSlotStr = startStr + " - " + String.format(Locale.US, "%02d:%02d", endHour, endM);
+        tvResult.setText("Créneau : " + selectedCustomSlotStr);
+        tvResult.setTextColor(getColor(R.color.orange_primary));
+        
+        validateCustomSlot(tvResult, btnConfirm, cgSlots);
+    }
+    
+    private void validateCustomSlot(TextView tvResult, Button btnConfirm, ChipGroup cgSlots) {
+        if (TextUtils.isEmpty(selectedCustomSlotStr)) return;
+        
+        List<String> booked = FieldifyRepository.getInstance(this).getBookedTimeSlots(terrainLongId, selectedDateIso);
+        boolean conflict = false;
+        
+        int myStart = parseTimeMins(selectedCustomSlotStr.split("-")[0]);
+        int myEnd = parseTimeMins(selectedCustomSlotStr.split("-")[1]);
+        if (myEnd < myStart) myEnd += 24 * 60; // Next day end
+        
+        for (String b : booked) {
+            int bStart = parseTimeMins(b.split("-")[0]);
+            int bEnd = parseTimeMins(b.split("-")[1]);
+            if (bEnd < bStart) bEnd += 24 * 60;
+            
+            if (myStart < bEnd && myEnd > bStart) {
+                conflict = true;
+                break;
             }
-
-            @Override
-            public void onFailure(@NonNull Call<List<UserDto>> call, @NonNull Throwable t) {
-                List<String> playerItems = Arrays.asList("Ahmed Ben Ali (ahmed@gmail.com)", "Youssef Mahfoudh (youssef@gmail.com)", "Karim Siala (karim@gmail.com)");
-                ArrayAdapter<String> adapter = new ArrayAdapter<>(TerrainDetailActivity.this, android.R.layout.simple_dropdown_item_1line, playerItems);
-                actvFriends.setAdapter(adapter);
-            }
-        });
+        }
+        
+        if (conflict) {
+            tvResult.setText("Conflit : " + selectedCustomSlotStr + " est déjà pris");
+            tvResult.setTextColor(getColor(android.R.color.holo_red_dark));
+            btnConfirm.setEnabled(false);
+        } else {
+            tvResult.setText("Créneau valide : " + selectedCustomSlotStr);
+            tvResult.setTextColor(getColor(R.color.orange_primary));
+            btnConfirm.setEnabled(true);
+        }
+    }
+    
+    private int parseTimeMins(String t) {
+        String[] p = t.trim().split(":");
+        return Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]);
     }
 
-    private void sendReservationApi(String date, String timeSlot, List<String> friendsList, BottomSheetDialog dialog, boolean isPaidOnline) {
-        CreateReservationRequest req = new CreateReservationRequest(terrainLongId, date, timeSlot, friendsList);
-        RetrofitClient.getFieldifyApiService(TerrainDetailActivity.this).createReservation(req).enqueue(new Callback<>() {
+    public static String extractPureEmail(String input) {
+        if (input == null || input.trim().isEmpty()) {
+            return "";
+        }
+        String str = input.trim();
+
+        if (str.contains("(") && str.contains(")")) {
+            int start = str.indexOf("(");
+            int end = str.indexOf(")", start);
+            if (end > start) {
+                String inside = str.substring(start + 1, end).trim();
+                if (inside.contains("@")) {
+                    return inside.toLowerCase(Locale.ROOT);
+                }
+            }
+        }
+
+        if (str.contains(" - ")) {
+            String[] parts = str.split(" - ");
+            for (String part : parts) {
+                if (part.trim().contains("@")) {
+                    return part.trim().toLowerCase(Locale.ROOT);
+                }
+            }
+        }
+
+        if (str.contains(" ")) {
+            String[] tokens = str.split("\\s+");
+            for (String token : tokens) {
+                if (token.contains("@")) {
+                    return token.replaceAll("[()<>]", "").trim().toLowerCase(Locale.ROOT);
+                }
+            }
+        }
+
+        return str.replaceAll("[()<>]", "").trim().toLowerCase(Locale.ROOT);
+    }
+
+    private SelectableUserAdapter setupFriendsList(EditText etSearchFriends, RecyclerView rvFriendsList) {
+        List<User> users = FieldifyRepository.getInstance(this).getPlayersExcept(sessionManager.getUserId());
+        SelectableUserAdapter adapter = new SelectableUserAdapter(this, users);
+        rvFriendsList.setAdapter(adapter);
+
+        etSearchFriends.addTextChangedListener(new TextWatcher() {
             @Override
-            public void onResponse(@NonNull Call<ReservationDto> call, @NonNull Response<ReservationDto> response) {
-                if (response.isSuccessful() || response.code() == 201) {
-                    String msg = isPaidOnline ? "Paiement validé — Réservation confirmée !" : "Réservation transmise ! En attente de confirmation.";
-                    Toast.makeText(TerrainDetailActivity.this, msg, Toast.LENGTH_LONG).show();
-                    dialog.dismiss();
-                    finish();
-                } else if (response.code() == 409) {
-                    Toast.makeText(TerrainDetailActivity.this, "Ce créneau vient d'être réservé par un autre utilisateur.", Toast.LENGTH_LONG).show();
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (s.length() > 0) {
+                    rvFriendsList.setVisibility(View.VISIBLE);
                 } else {
-                    localBookingFallback(date, timeSlot, friendsList, dialog, isPaidOnline);
+                    rvFriendsList.setVisibility(View.GONE);
                 }
+                adapter.filter(s.toString());
             }
 
             @Override
-            public void onFailure(@NonNull Call<ReservationDto> call, @NonNull Throwable t) {
-                localBookingFallback(date, timeSlot, friendsList, dialog, isPaidOnline);
+            public void afterTextChanged(Editable s) {
             }
         });
+        return adapter;
     }
 
-    private void fetchBookedSlots(String date, RadioGroup rgSlots) {
-        resetSlotsToAvailable(rgSlots);
+    private void sendReservationApi(String date, String timeSlot, List<String> friendsList, BottomSheetDialog dialog, boolean isPaidOnline, double durationHours) {
+        String paymentMethod = isPaidOnline ? "ONLINE" : "CASH";
+        String status = isPaidOnline ? "CONFIRMED" : "PENDING";
+        
+        double finalPrice = currentTerrain.getPricePerHour() * durationHours;
+        
+        long result = FieldifyRepository.getInstance(this).createReservation(
+                terrainLongId, sessionManager.getUserId(), date, timeSlot, finalPrice, 
+                paymentMethod, status, friendsList);
+                
+        if (result > 0) {
+            String msg = isPaidOnline ? "Paiement validé — Réservation confirmée !" : "Réservation transmise ! En attente de confirmation.";
+            Toast.makeText(TerrainDetailActivity.this, msg, Toast.LENGTH_LONG).show();
+            dialog.dismiss();
+            finish();
+        } else if (result == -1) {
+            Toast.makeText(TerrainDetailActivity.this, "Ce créneau vient d'être réservé par un autre utilisateur.", Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(TerrainDetailActivity.this, "Erreur lors de la réservation.", Toast.LENGTH_LONG).show();
+        }
+    }
 
-        RetrofitClient.getFieldifyApiService(this).getBookedSlots(terrainLongId, date).enqueue(new Callback<>() {
-            @Override
-            public void onResponse(@NonNull Call<List<String>> call, @NonNull Response<List<String>> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    List<String> booked = response.body();
-                    for (int i = 0; i < rgSlots.getChildCount(); i++) {
-                        View child = rgSlots.getChildAt(i);
-                        if (child instanceof RadioButton) {
-                            RadioButton rb = (RadioButton) child;
-                            String baseSlot = getCleanSlotName(rb.getText().toString());
-                            boolean isBooked = booked.contains(baseSlot);
-                            rb.setEnabled(!isBooked);
-                            if (isBooked) {
-                                rb.setText(baseSlot + " (Déjà réservé)");
-                            } else {
-                                rb.setText(baseSlot);
-                            }
-                        }
-                    }
+    private void fetchBookedSlots(String date, ChipGroup cgSlots) {
+        resetSlotsToAvailable(cgSlots);
+        List<String> booked = FieldifyRepository.getInstance(this).getBookedTimeSlots(terrainLongId, date);
+        for (int i = 0; i < cgSlots.getChildCount(); i++) {
+            View child = cgSlots.getChildAt(i);
+            if (child instanceof Chip) {
+                Chip rb = (Chip) child;
+                String baseSlot = getCleanSlotName(rb.getText().toString());
+                boolean isBooked = booked.contains(baseSlot);
+                rb.setEnabled(!isBooked);
+                if (isBooked) {
+                    rb.setText(baseSlot + " (Déjà réservé)");
+                } else {
+                    rb.setText(baseSlot);
                 }
             }
-
-            @Override
-            public void onFailure(@NonNull Call<List<String>> call, @NonNull Throwable t) {
-            }
-        });
+        }
     }
 
-    private void resetSlotsToAvailable(RadioGroup rgSlots) {
-        if (rgSlots == null) return;
-        for (int i = 0; i < rgSlots.getChildCount(); i++) {
-            View child = rgSlots.getChildAt(i);
-            if (child instanceof RadioButton) {
-                RadioButton rb = (RadioButton) child;
+    private void resetSlotsToAvailable(ChipGroup cgSlots) {
+        if (cgSlots == null) return;
+        for (int i = 0; i < cgSlots.getChildCount(); i++) {
+            View child = cgSlots.getChildAt(i);
+            if (child instanceof Chip) {
+                Chip rb = (Chip) child;
                 String baseSlot = getCleanSlotName(rb.getText().toString());
                 rb.setText(baseSlot);
                 rb.setEnabled(true);
@@ -386,12 +561,5 @@ public class TerrainDetailActivity extends AppCompatActivity {
         return rawText.replace(" (Déjà réservé)", "").trim();
     }
 
-    private void localBookingFallback(String date, String slot, List<String> friends, BottomSheetDialog dialog, boolean isPaidOnline) {
-        String status = isPaidOnline ? "Confirmé (Payé)" : "En attente";
-        Reservation newRes = new Reservation("r_" + System.currentTimeMillis(), currentTerrain, date, slot, status, friends);
-        MockDataRepository.getInstance().addReservation(newRes);
-        Toast.makeText(TerrainDetailActivity.this, "Réservation enregistrée (" + status + ") !", Toast.LENGTH_LONG).show();
-        dialog.dismiss();
-        finish();
-    }
+
 }

@@ -61,6 +61,33 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent">
 
+                <!-- Profile Image Section -->
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginBottom="24dp">
+
+                    <com.google.android.material.imageview.ShapeableImageView
+                        android:id="@+id/iv_profile_photo"
+                        android:layout_width="100dp"
+                        android:layout_height="100dp"
+                        android:scaleType="centerCrop"
+                        app:srcCompat="@drawable/img_welcome_sports"
+                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full" />
+
+                    <ImageButton
+                        android:id="@+id/btn_edit_photo"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:layout_gravity="bottom|end"
+                        android:background="@drawable/bg_button_orange"
+                        android:src="@android:drawable/ic_menu_camera"
+                        android:padding="6dp"
+                        app:tint="@color/white"
+                        android:contentDescription="Changer la photo" />
+                </FrameLayout>
+
                 <!-- 1. Full Name -->
                 <TextView
                     android:layout_width="wrap_content"
