@@ -38,6 +38,7 @@ public class HomeFragment extends Fragment {
     private ImageButton btnFilter;
     private TextView tvEmpty;
     private ImageButton btnNotifications;
+    private ImageButton btnMoreHub;
     private TextView tvNotificationBadge;
 
     private TerrainAdapter terrainAdapter;
@@ -112,9 +113,14 @@ public class HomeFragment extends Fragment {
         btnFilter = view.findViewById(R.id.btn_open_filter);
         tvEmpty = view.findViewById(R.id.tv_empty_terrains);
         btnNotifications = view.findViewById(R.id.btn_notifications);
+        btnMoreHub = view.findViewById(R.id.btn_more_hub);
         tvNotificationBadge = view.findViewById(R.id.tv_notification_badge);
         
         btnNotifications.setOnClickListener(v -> showNotificationsDialog());
+        btnMoreHub.setOnClickListener(v -> {
+            Intent intent = new Intent(requireContext(), MoreActivity.class);
+            startActivity(intent);
+        });
     }
 
     private void setupCategories() {

@@ -151,6 +151,12 @@ public class FieldifyRepository {
         t.setZone(cursor.getString(cursor.getColumnIndexOrThrow("city")));
         t.setPricePerHour(cursor.getDouble(cursor.getColumnIndexOrThrow("price_per_hour")));
         t.setRating(cursor.getDouble(cursor.getColumnIndexOrThrow("rating")));
+        
+        int latIdx = cursor.getColumnIndex("latitude");
+        if (latIdx != -1 && !cursor.isNull(latIdx)) t.setLatitude(cursor.getDouble(latIdx));
+        
+        int lngIdx = cursor.getColumnIndex("longitude");
+        if (lngIdx != -1 && !cursor.isNull(lngIdx)) t.setLongitude(cursor.getDouble(lngIdx));
 
         String equipStr = cursor.getString(cursor.getColumnIndexOrThrow("equipments"));
         t.setEquipments(equipStr != null && !equipStr.isEmpty() ? Arrays.asList(equipStr.split(",")) : new ArrayList<>());
@@ -241,7 +247,7 @@ public class FieldifyRepository {
     }
 
     public long addTerrain(long managerId, String sportName, String name, String description, String address,
-                           String city, double price, String equipments, String images) {
+                           String city, double price, String equipments, String images, double latitude, double longitude) {
         SQLiteDatabase db = dbHelper.getWritableDatabase();
         ContentValues cv = new ContentValues();
         cv.put("manager_id", managerId);
@@ -254,6 +260,8 @@ public class FieldifyRepository {
         cv.put("rating", 4.8); // Default
         cv.put("equipments", equipments);
         cv.put("images", images);
+        cv.put("latitude", latitude);
+        cv.put("longitude", longitude);
         cv.put("active", 1);
         return db.insert("terrains", null, cv);
     }

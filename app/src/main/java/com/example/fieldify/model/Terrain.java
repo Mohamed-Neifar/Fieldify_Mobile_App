@@ -15,11 +15,17 @@ public class Terrain {
     private List<Integer> imageResIds;
     private List<String> imageUrls;
     private boolean isFavorite;
+    private double latitude;
+    private double longitude;
 
     public Terrain() {
     }
 
     public Terrain(String id, String name, String category, String zone, String address, double pricePerHour, double rating, String description, List<String> equipments, List<Integer> imageResIds, boolean isFavorite) {
+        this(id, name, category, zone, address, pricePerHour, rating, description, equipments, imageResIds, isFavorite, 0.0, 0.0);
+    }
+
+    public Terrain(String id, String name, String category, String zone, String address, double pricePerHour, double rating, String description, List<String> equipments, List<Integer> imageResIds, boolean isFavorite, double latitude, double longitude) {
         this.id = id;
         this.name = name;
         this.category = category;
@@ -31,6 +37,8 @@ public class Terrain {
         this.equipments = equipments;
         this.imageResIds = imageResIds;
         this.isFavorite = isFavorite;
+        this.latitude = latitude;
+        this.longitude = longitude;
     }
 
     public String getId() {
@@ -127,6 +135,22 @@ public class Terrain {
 
     public void setFavorite(boolean favorite) {
         isFavorite = favorite;
+    }
+
+    public double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(double latitude) {
+        this.latitude = latitude;
+    }
+
+    public double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(double longitude) {
+        this.longitude = longitude;
     }
 
     public int getPrimaryImageResId() {

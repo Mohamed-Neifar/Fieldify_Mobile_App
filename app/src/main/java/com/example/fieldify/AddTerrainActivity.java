@@ -1,6 +1,7 @@
 package com.example.fieldify;
 
 import android.content.ContentResolver;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -51,6 +52,11 @@ public class AddTerrainActivity extends AppCompatActivity {
     private ChipGroup chipGroupEquipments;
     private EditText etDescription;
     private Button btnPublish;
+    private Button btnPickLocation;
+    private android.widget.TextView tvSelectedLocation;
+    private double selectedLatitude = 0.0;
+    private double selectedLongitude = 0.0;
+    private boolean isLocationSelected = false;
 
     private final List<Uri> selectedPhotoUris = new ArrayList<>();
 
@@ -60,6 +66,17 @@ public class AddTerrainActivity extends AppCompatActivity {
                     selectedPhotoUris.clear();
                     selectedPhotoUris.addAll(uris);
                     Toast.makeText(this, uris.size() + " photo(s) sélectionnée(s)", Toast.LENGTH_SHORT).show();
+                }
+            });
+            
+    private final ActivityResultLauncher<android.content.Intent> locationPickerLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    selectedLatitude = result.getData().getDoubleExtra("EXTRA_LATITUDE", 0.0);
+                    selectedLongitude = result.getData().getDoubleExtra("EXTRA_LONGITUDE", 0.0);
+                    isLocationSelected = true;
+                    tvSelectedLocation.setText("✅ Position sélectionnée");
+                    tvSelectedLocation.setTextColor(android.graphics.Color.parseColor("#10B981")); // Or simple green
                 }
             });
 
@@ -86,6 +103,9 @@ public class AddTerrainActivity extends AppCompatActivity {
             btnBack.setOnClickListener(v -> finish());
         }
 
+        btnPickLocation = findViewById(R.id.btn_pick_location);
+        tvSelectedLocation = findViewById(R.id.tv_selected_location);
+        
         btnPickPhotos = findViewById(R.id.btn_pick_photos);
         etTitle = findViewById(R.id.et_terrain_title);
         spinnerCategory = findViewById(R.id.spinner_category);
@@ -107,6 +127,10 @@ public class AddTerrainActivity extends AppCompatActivity {
     private void setupListeners() {
         btnPickPhotos.setOnClickListener(v -> photoPickerLauncher.launch("image/*"));
         btnPublish.setOnClickListener(v -> attemptPublish());
+        btnPickLocation.setOnClickListener(v -> {
+            Intent intent = new Intent(AddTerrainActivity.this, LocationPickerActivity.class);
+            locationPickerLauncher.launch(intent);
+        });
     }
 
     private void attemptPublish() {
@@ -116,6 +140,11 @@ public class AddTerrainActivity extends AppCompatActivity {
 
         if (TextUtils.isEmpty(title) || TextUtils.isEmpty(zone) || TextUtils.isEmpty(priceStr)) {
             Toast.makeText(this, "Veuillez remplir tous les champs obligatoires (Titre, Zone, Prix).", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        if (!isLocationSelected) {
+            Toast.makeText(this, "Veuillez sélectionner l'emplacement exact sur la carte.", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -211,7 +240,9 @@ public class AddTerrainActivity extends AppCompatActivity {
                 zone,
                 price,
                 equipStr,
-                imageStr
+                imageStr,
+                selectedLatitude,
+                selectedLongitude
         );
         
         btnPublish.setEnabled(true);

@@ -9,7 +9,7 @@ import android.util.Log;
 public class FieldifyDatabaseHelper extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "fieldify_local.db";
-    private static final int DATABASE_VERSION = 3;
+    private static final int DATABASE_VERSION = 4;
 
     public FieldifyDatabaseHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
@@ -55,6 +55,8 @@ public class FieldifyDatabaseHelper extends SQLiteOpenHelper {
                 "rating REAL NOT NULL DEFAULT 4.8, " +
                 "equipments TEXT, " +
                 "images TEXT, " +
+                "latitude REAL, " +
+                "longitude REAL, " +
                 "active INTEGER NOT NULL DEFAULT 1)");
 
         // 4. Table favorites
@@ -110,6 +112,10 @@ public class FieldifyDatabaseHelper extends SQLiteOpenHelper {
                 "created_at TEXT NOT NULL, " +
                 "is_read INTEGER NOT NULL DEFAULT 0)");
         }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE terrains ADD COLUMN latitude REAL");
+            db.execSQL("ALTER TABLE terrains ADD COLUMN longitude REAL");
+        }
     }
 
     private void insertInitialData(SQLiteDatabase db) {
@@ -135,43 +141,50 @@ public class FieldifyDatabaseHelper extends SQLiteOpenHelper {
                 "Terrain en gazon synthétique de dernière génération 5v5 et 7v7, avec éclairage LED haute intensité et vestiaires haut de gamme.",
                 "Avenue Habib Bourguiba, Sfax", "Sfax Centre", 50.0, 4.9,
                 "Parking,Vestiaires,Éclairage LED,Café,Douches,Location matériel",
-                "drawable:footbalfieldimg1||drawable:footbalfieldimg2||drawable:footbalfieldimg3||drawable:footbalfieldimg4");
+                "drawable:footbalfieldimg1||drawable:footbalfieldimg2||drawable:footbalfieldimg3||drawable:footbalfieldimg4",
+                34.7398, 10.7478);
 
         insertTerrain(db, managerId, "Padel", "Padel Club Sfax",
                 "Pistes de Padel panoramiques aux normes internationales avec vitre renforcée, gazon bleu haute densité et lounge VIP.",
                 "Rue de la République, Sfax", "Sfax Ville", 35.0, 4.7,
                 "Parking,Vestiaires,Éclairage LED,Café",
-                "drawable:padelfield");
+                "drawable:padelfield",
+                34.7645, 10.7612);
 
         insertTerrain(db, managerId, "Tennis", "Club Tennis El Mouradi",
                 "Courts de tennis en terre battue et surface rapide, idéal pour l'entraînement professionnel et les matchs amicaux.",
                 "Route de Tunis km 3, Sfax", "Sfax Nord", 30.0, 4.6,
                 "Parking,Vestiaires,Douches",
-                "drawable:tennisfield");
+                "drawable:tennisfield",
+                34.7235, 10.7180);
 
         insertTerrain(db, managerId, "Basket-ball", "Salle Omnisport Sfax",
                 "Terrain de Basket couvert et plein air avec parquets amortissants professionnels et paniers réglables FIBA.",
                 "Avenue Majida Boulila, Sfax", "Sfax Centre", 40.0, 4.5,
                 "Parking,Vestiaires,Éclairage LED,Douches",
-                "drawable:basketballfield");
+                "drawable:basketballfield",
+                34.7520, 10.7410);
 
         insertTerrain(db, managerId, "Volley-ball", "Plage Volley Sfax",
                 "Terrains de Beach Volley en sable fin siliceux blanc, douches extérieures et buvette rafraîchissante.",
                 "Corniche de Sfax", "Sfax Plage", 25.0, 4.8,
                 "Parking,Douches,Café",
-                "drawable:volleyballfiled");
+                "drawable:volleyballfiled",
+                34.7985, 10.7715);
 
         insertTerrain(db, managerId, "Golf", "Golf de Sfax",
                 "Parcours de Golf d'entraînement 9 trous, Driving Range et Putting Green supervisés par des coachs certifiés.",
                 "Route de Skhira, Sfax", "Sfax Sud", 120.0, 4.9,
                 "Parking,Vestiaires,Café,Location matériel",
-                "drawable:golffield");
+                "drawable:golffield",
+                34.6950, 10.7120);
 
         insertTerrain(db, managerId, "Piscine privée", "Piscine Privée Les Palmiers",
                 "Espace aquatique privé avec piscine chauffée, transats, système sonore Bluetooth et service restauration privée.",
                 "Rue Tahar Sfar, Sfax", "Sfax Ouest", 80.0, 4.7,
                 "Parking,Vestiaires,Douches,Café",
-                "drawable:img_welcome_sports");
+                "drawable:img_welcome_sports",
+                34.7406, 10.7603);
     }
 
     private long insertUser(SQLiteDatabase db, String name, String email, String password, String phone, String role) {
@@ -194,7 +207,7 @@ public class FieldifyDatabaseHelper extends SQLiteOpenHelper {
 
     private void insertTerrain(SQLiteDatabase db, long managerId, String sportName, String name,
                                String description, String address, String city, double price, double rating,
-                               String equipments, String images) {
+                               String equipments, String images, double latitude, double longitude) {
         ContentValues cv = new ContentValues();
         cv.put("manager_id", managerId);
         cv.put("sport_name", sportName);
@@ -206,6 +219,8 @@ public class FieldifyDatabaseHelper extends SQLiteOpenHelper {
         cv.put("rating", rating);
         cv.put("equipments", equipments);
         cv.put("images", images);
+        cv.put("latitude", latitude);
+        cv.put("longitude", longitude);
         cv.put("active", 1);
         db.insert("terrains", null, cv);
     }
