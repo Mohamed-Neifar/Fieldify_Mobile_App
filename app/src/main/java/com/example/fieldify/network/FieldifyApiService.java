@@ -10,6 +10,11 @@ import com.example.fieldify.network.model.SportDto;
 import com.example.fieldify.network.model.TerrainDto;
 import com.example.fieldify.network.model.UpdateReservationStatusRequest;
 import com.example.fieldify.network.model.UserDto;
+import com.example.fieldify.network.model.MonitoringSummaryDto;
+import com.example.fieldify.network.model.TrendDto;
+import com.example.fieldify.network.model.TerrainPerformanceDto;
+import com.example.fieldify.network.model.SportsDistributionDto;
+import com.example.fieldify.network.model.ActivityDto;
 
 import java.util.List;
 
@@ -79,4 +84,32 @@ public interface FieldifyApiService {
 
     @PATCH("api/manager/reservations/{id}/status")
     Call<Void> updateReservationStatus(@Path("id") Long id, @Body UpdateReservationStatusRequest request);
+
+    @GET("api/manager/monitoring/summary")
+    Call<MonitoringSummaryDto> getMonitoringSummary(
+            @Query("startDate") String startDate,
+            @Query("endDate") String endDate,
+            @Query("terrainId") Long terrainId
+    );
+
+    @GET("api/manager/monitoring/reservations-trend")
+    Call<List<TrendDto>> getReservationsTrend(
+            @Query("startDate") String startDate,
+            @Query("endDate") String endDate
+    );
+
+    @GET("api/manager/monitoring/terrain-performance")
+    Call<List<TerrainPerformanceDto>> getTerrainPerformance(
+            @Query("startDate") String startDate,
+            @Query("endDate") String endDate
+    );
+
+    @GET("api/manager/monitoring/sports-distribution")
+    Call<List<SportsDistributionDto>> getSportsDistribution(
+            @Query("startDate") String startDate,
+            @Query("endDate") String endDate
+    );
+
+    @GET("api/manager/monitoring/recent-activity")
+    Call<List<ActivityDto>> getRecentActivity();
 }

@@ -66,6 +66,7 @@ public class HomeFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        FieldifyRepository.getInstance(requireContext()).syncTerrainsFromBackend(requireContext());
         refreshTerrainsList();
         updateNotificationBadge();
     }

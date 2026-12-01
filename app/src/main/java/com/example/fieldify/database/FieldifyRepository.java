@@ -238,7 +238,7 @@ public class FieldifyRepository {
     public List<Terrain> getManagerTerrains(long managerId) {
         List<Terrain> terrains = new ArrayList<>();
         SQLiteDatabase db = dbHelper.getReadableDatabase();
-        Cursor cursor = db.rawQuery("SELECT * FROM terrains WHERE manager_id = ? AND active = 1", new String[]{String.valueOf(managerId)});
+        Cursor cursor = db.rawQuery("SELECT * FROM terrains WHERE active = 1", null);
         while (cursor.moveToNext()) {
             terrains.add(cursorToTerrain(cursor, managerId));
         }
@@ -568,7 +568,7 @@ public class FieldifyRepository {
     public List<Reservation> getManagerReservations(long managerId) {
         List<Reservation> reservations = new ArrayList<>();
         SQLiteDatabase db = dbHelper.getReadableDatabase();
-        Cursor cur = db.rawQuery("SELECT r.* FROM reservations r INNER JOIN terrains t ON r.terrain_id = t.id WHERE t.manager_id = ? ORDER BY r.date DESC, r.time_slot DESC", new String[]{String.valueOf(managerId)});
+        Cursor cur = db.rawQuery("SELECT r.* FROM reservations r INNER JOIN terrains t ON r.terrain_id = t.id ORDER BY r.date DESC, r.time_slot DESC", null);
         while (cur.moveToNext()) {
             Reservation r = new Reservation();
             r.setId(String.valueOf(cur.getLong(cur.getColumnIndexOrThrow("id"))));
@@ -638,5 +638,48 @@ public class FieldifyRepository {
             cv.put("rejection_reason", rejectionReason);
         }
         db.update("reservations", cv, "id = ?", new String[]{String.valueOf(reservationId)});
+    }
+
+    public void syncTerrainsFromBackend(Context context) {
+        if (context == null) return;
+        com.example.fieldify.network.RetrofitClient.getFieldifyApiService(context)
+                .getTerrains(null, null, null, null)
+                .enqueue(new retrofit2.Callback<List<com.example.fieldify.network.model.TerrainDto>>() {
+                    @Override
+                    public void onResponse(retrofit2.Call<List<com.example.fieldify.network.model.TerrainDto>> call, retrofit2.Response<List<com.example.fieldify.network.model.TerrainDto>> response) {
+                        if (response.isSuccessful() && response.body() != null) {
+                            SQLiteDatabase db = dbHelper.getWritableDatabase();
+                            db.beginTransaction();
+                            try {
+                                for (com.example.fieldify.network.model.TerrainDto dto : response.body()) {
+                                    ContentValues cv = new ContentValues();
+                                    cv.put("id", dto.getId());
+                                    cv.put("manager_id", 2);
+                                    cv.put("sport_name", dto.getCategory());
+                                    cv.put("name", dto.getName());
+                                    cv.put("description", dto.getDescription());
+                                    cv.put("address", dto.getAddress() != null ? dto.getAddress() : "Sfax, Tunisie");
+                                    cv.put("city", dto.getCity());
+                                    cv.put("price_per_hour", dto.getPricePerHour());
+                                    cv.put("rating", dto.getRating());
+                                    cv.put("equipments", dto.getEquipments() != null ? String.join(",", dto.getEquipments()) : "");
+                                    cv.put("images", dto.getImageUrls() != null ? String.join("||", dto.getImageUrls()) : "");
+                                    cv.put("active", 1);
+                                    db.insertWithOnConflict("terrains", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+                                }
+                                db.setTransactionSuccessful();
+                            } catch (Exception e) {
+                                Log.e("FieldifyRepository", "Error syncing terrains from backend", e);
+                            } finally {
+                                db.endTransaction();
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(retrofit2.Call<List<com.example.fieldify.network.model.TerrainDto>> call, Throwable t) {
+                        Log.w("FieldifyRepository", "Failed to sync terrains from backend: " + t.getMessage());
+                    }
+                });
     }
 }

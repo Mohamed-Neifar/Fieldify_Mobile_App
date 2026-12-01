@@ -50,6 +50,9 @@ dependencies {
     // osmdroid Interactive Map
     implementation("org.osmdroid:osmdroid-android:6.1.20")
 
+    // MPAndroidChart Library
+    implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)

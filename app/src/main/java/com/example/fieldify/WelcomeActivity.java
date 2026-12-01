@@ -34,6 +34,12 @@ public class WelcomeActivity extends AppCompatActivity {
         WindowCompat.enableEdgeToEdge(getWindow());
         setContentView(R.layout.activity_welcome);
 
+        // Trigger automatic synthetic seeding on first launch in background
+        com.example.fieldify.database.MonitoringDemoSeeder.seedDatabaseIfNeeded(this);
+
+        // Initialize dynamic backend IP discovery (Emulator or mDNS NSD)
+        com.example.fieldify.network.RetrofitClient.init(this);
+
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root_welcome), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);

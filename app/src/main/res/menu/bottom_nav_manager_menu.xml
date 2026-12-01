@@ -11,6 +11,11 @@
         android:title="Mes Terrains" />
 
     <item
+        android:id="@+id/nav_manager_monitoring"
+        android:icon="@drawable/ic_nav_monitoring"
+        android:title="Suivi" />
+
+    <item
         android:id="@+id/nav_manager_profile"
         android:icon="@drawable/ic_nav_profile"
         android:title="Profil" />

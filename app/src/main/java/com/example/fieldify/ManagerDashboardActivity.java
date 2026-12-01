@@ -44,6 +44,8 @@ public class ManagerDashboardActivity extends AppCompatActivity {
                 selectedFragment = new ManagerRequestsFragment();
             } else if (itemId == R.id.nav_manager_terrains) {
                 selectedFragment = new ManagerTerrainsFragment();
+            } else if (itemId == R.id.nav_manager_monitoring) {
+                selectedFragment = new com.example.fieldify.monitoring.MonitoringFragment();
             } else if (itemId == R.id.nav_manager_profile) {
                 selectedFragment = new ProfileFragment();
             }
